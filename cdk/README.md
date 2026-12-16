@@ -23,35 +23,15 @@ aws ssm put-parameter \
   --value '{"clientId":"...","clientSecret":"..."}'
 ```
 
-The deploy script will auto-request a us-east-1 ACM cert if one covering `{spaDomain}` and `auth.{spaDomain}` isn't already issued. It writes the Route53 validation records too, so you just need credentials with ACM + Route53 + SSM Parameter Store permissions.
+You also need a us-east-1 ACM cert covering `{spaDomain}` and `auth.{spaDomain}` (with its Route53 validation records), so you need credentials with ACM + Route53 + SSM Parameter Store permissions.
 
-With a shared identity pool (see the context keys below), only `{spaDomain}` is needed on the cert, and the Google OAuth parameter above is not needed: the pool's Google IdP belongs to the owning stack, this stack does not read the parameter, and the deploy script skips its SSM check and Cognito credential sync. The VAPID parameter is still required.
+With a shared identity pool (see the context keys below), only `{spaDomain}` is needed on the cert, and the Google OAuth parameter above is not needed: the pool's Google IdP belongs to the owning stack, and this stack does not read the parameter. The VAPID parameter is still required.
 
 ## Deploy
 
-Use the end-to-end script in the home repo — it runs CDK *and* publishes both the frontend bundle and the Lambda code:
+Deployment configuration is kept outside this repo. To deploy the stack yourself, run CDK with the context below (build the frontend bundle and Lambda code separately and publish them to the stack's S3 bucket and Lambda function).
 
-```pwsh
-# Production: infra + frontend + backend
-./configuration/alwaysnear/deploy-infra.ps1
-
-# Dev (Cognito prefix-based Hosted UI, no Route53/custom cert)
-./configuration/alwaysnear/deploy-infra.ps1 -Environment dev
-
-# Local dev — adds localhost:4200 to Cognito callbacks + Lambda CORS
-./configuration/alwaysnear/deploy-infra.ps1 -AllowLocalhost
-
-# Iterate on one side only
-./configuration/alwaysnear/deploy-infra.ps1 -SkipFrontend
-./configuration/alwaysnear/deploy-infra.ps1 -SkipBackend
-
-# Other CDK actions
-./configuration/alwaysnear/deploy-infra.ps1 -Action diff
-./configuration/alwaysnear/deploy-infra.ps1 -Action synth
-./configuration/alwaysnear/deploy-infra.ps1 -Action destroy
-```
-
-If you'd rather call CDK directly (e.g. for debugging), the equivalent context is:
+Calling CDK directly, the context is:
 
 ```bash
 cd cdk
@@ -74,11 +54,6 @@ npx aws-cdk@latest deploy \
 
 `identityUserPoolId` and `identityDomain` are optional and must be given together or not at all. Delete both lines unless you are deploying against a shared pool. With both set, this stack imports the existing pool and uses `identityDomain` as the hosted UI domain (e.g. `auth.example.com`), and creates no pool, Google IdP or Hosted UI domain. The external pool must already have a Google identity provider named `Google`, because the app client lists it as a supported provider.
 
-## CI-driven app updates
+## App updates
 
-After the stack exists, `.github/workflows/deploy-alwaysnear.yml` (manual trigger) can update Lambda code and frontend bundle without touching infra. Requires these GitHub secrets in BlueFin605/home:
-
-- `ALWAYSNEAR_AWS_ACCESS_KEY_ID`
-- `ALWAYSNEAR_AWS_SECRET_ACCESS_KEY`
-
-The IAM user needs: `lambda:UpdateFunctionCode`, `s3:PutObject` + `s3:DeleteObject` on the frontend bucket, `cloudfront:CreateInvalidation`, `cloudformation:DescribeStacks`, `ssm:GetParameter` on the VAPID parameter, plus `kms:Decrypt` scoped via `kms:ViaService = ssm.<region>.amazonaws.com`.
+After the stack exists, Lambda code and the frontend bundle can be updated without touching infra. The deploying identity needs: `lambda:UpdateFunctionCode`, `s3:PutObject` + `s3:DeleteObject` on the frontend bucket, `cloudfront:CreateInvalidation`, `cloudformation:DescribeStacks`, `ssm:GetParameter` on the VAPID parameter, plus `kms:Decrypt` scoped via `kms:ViaService = ssm.<region>.amazonaws.com`.
