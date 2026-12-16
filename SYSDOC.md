@@ -31,18 +31,14 @@ pitch and how-it-works flow.
 - `src/frontend/` — the Angular PWA. No area-level SYSDOC: ~13 source
   files, small enough to cover here.
 - `src/backend/` — the Lambda API. No area-level SYSDOC: 4 source files.
-- `cdk/` — the CDK stack. No area-level SYSDOC: `cdk/README.md` already
-  carries the full deploy runbook (one-time SSM/cert setup, deploy script
-  usage, CI update process) in detail, and per the no-duplication
-  precedence (README outranks SYSDOC) that content isn't restated here —
-  see that file directly for anything deploy-related.
+- `cdk/` — the CDK stack. No area-level SYSDOC: `cdk/README.md` covers
+  the stack's one-time setup and context keys, and per the no-duplication
+  precedence (README outranks SYSDOC) that content isn't restated here.
 - `config.example.json` — template for the private `config.json` an
-  operator fills in; the real one lives in the private `BlueFin605/home`
-  repo (`configuration/alwaysnear/config.json`), per `README.md`.
+  operator fills in; the real one is kept outside this repo, per `README.md`.
 
 ## Running it
 
-Local dev and deployment commands are already documented in full:
-`README.md` (repo overview + deploy pointer) and `cdk/README.md` (the
-actual deploy runbook, including `deploy-infra.ps1` usage from the private
-Home repo). Nothing operational is missing from those two files.
+Local dev and setup commands are documented in `README.md` (repo overview
+and deploy pointer) and `cdk/README.md` (CDK stack setup). Deployment
+configuration is kept outside this repo.

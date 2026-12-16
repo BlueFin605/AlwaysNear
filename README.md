@@ -20,13 +20,9 @@ Inspired by airline seatback panels — small, focused, fun.
 
 ## Deployment
 
-This is the public, generic code. The actual deployment is driven from the private `BlueFin605/home` repo:
+This is the public, generic code. Deployment configuration is kept outside this repo.
 
-- `configuration/alwaysnear/config.json` — real config (domain, account ID,
-  cert ARNs, optional shared-identity settings; see `cdk/README.md`)
-- `.github/workflows/deploy-alwaysnear.yml` — manual-trigger deploy
-
-To deploy your own instance, copy `config.example.json` → `config.json` in your own private repo, fill it in, and run CDK.
+To deploy your own instance, copy `config.example.json` → `config.json` in your own private repo, fill it in (domain, account ID, cert ARNs, optional shared-identity settings; see `cdk/README.md`), and run CDK.
 
 ## Constraints
 
