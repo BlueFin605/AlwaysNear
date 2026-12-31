@@ -22,8 +22,8 @@ public sealed partial class AlwaysNearStack : Stack
     {
         Cfg = cfg;
 
-        Tags.SetTag("project", "alwaysnear");
-        Tags.SetTag("environment", cfg.Env);
+        Tags.SetTag("Project", "alwaysnear");
+        Tags.SetTag("Environment", cfg.Env);
         Tags.SetTag("managedBy", "cdk");
 
         DefineSecrets();
