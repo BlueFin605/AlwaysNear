@@ -6,7 +6,8 @@ pitch and how-it-works flow.
 ## Tech stack
 
 - **Frontend:** Angular 21 PWA with a service worker (`src/frontend/`),
-  standalone components — `patient` (sends a call), `carer` (receives it),
+  standalone components, path URLs (no `#`; CloudFront serves `index.html`
+  for any path without a file extension) — `patient` (sends a call), `carer` (receives it),
   `role-select`, plus `auth/` (Cognito OAuth code flow) and `push/`
   (Web Push subscription registration).
 - **Backend:** Node.js/TypeScript Lambda (`src/backend/`) behind a REGIONAL
