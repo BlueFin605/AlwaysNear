@@ -37,6 +37,7 @@ type CallState =
   imports: [AccountMenuComponent],
   template: `
     <div class="wrap">
+      <div class="call-screen">
       <header>
         <h1>AlwaysNear</h1>
         <app-account-menu />
@@ -85,7 +86,8 @@ type CallState =
         }
       </section>
 
-      <!-- Both areas are always present, so screen readers announce what appears in them. -->
+      <!-- A fixed space below the buttons, so a message never covers or moves one.
+           Both areas are always present, so screen readers announce what appears in them. -->
       <div class="news">
         <div role="status">
           @if (callState().step === "sending") {
@@ -98,22 +100,13 @@ type CallState =
           }
         </div>
         <div role="alert">
-          @if (earlierMissed(); as names) {
+          @if (unsent().length) {
             <p class="message warning">
-              Your earlier call for {{ names }} may not have reached anyone. Press it again, or phone your carer.
+              Your call for {{ unsent().join(", ") }} may not have reached anyone. Press again, or phone your carer.
             </p>
           }
-          @if (callState().step === "failed") {
-            <p class="message warning">Your call may not have been sent. Press again, or phone your carer.</p>
-          }
-          @if (lastResult(); as result) {
-            @if (result.delivered === 0) {
-              <p class="message warning">
-                Nobody was reached. Sent to 0 / {{ result.attempted }} device(s). Phone your carer.
-              </p>
-            }
-          }
         </div>
+      </div>
       </div>
 
       <section class="carers">
@@ -157,13 +150,21 @@ type CallState =
       h1 {
         margin: 0;
       }
+      .call-screen {
+        display: flex;
+        flex-direction: column;
+        /* One phone screen, so the message below the buttons is always in view. */
+        height: calc(100dvh - 3rem);
+        /* A screen too short for it all scrolls, rather than overlapping. */
+        min-height: 38rem;
+      }
       .dial {
-        margin: 0.5rem 0 1.25rem;
+        margin: 0 0 0.75rem;
         text-align: center;
       }
       .dial-svg {
         width: 100%;
-        max-width: 260px;
+        max-width: 160px;
         height: auto;
         display: block;
         margin: 0 auto;
@@ -208,15 +209,20 @@ type CallState =
         letter-spacing: 0.15rem;
       }
       .buttons {
+        /* Takes what is left over: five buttons of 3rem at least, 6rem at most. */
+        flex: 1 1 0;
+        min-height: 16.5rem;
+        max-height: 31.5rem;
         display: grid;
-        gap: 1rem;
+        grid-auto-rows: 1fr;
+        gap: 0.375rem;
       }
       .call {
         display: flex;
         align-items: center;
         gap: 1rem;
-        padding: 1.5rem;
-        font-size: 1.4rem;
+        padding: 0 1.5rem;
+        font-size: 1.3rem;
         border: 2px solid #fff;
         background: rgba(255, 255, 255, 0.06);
         color: #fff;
@@ -228,16 +234,20 @@ type CallState =
         background: rgba(255, 255, 255, 0.2);
       }
       .emoji {
-        font-size: 2rem;
+        font-size: 1.6rem;
       }
       /* Stays on screen: this sits below the buttons, off a phone's first screen. */
       .news {
-        position: sticky;
-        bottom: 0.75rem;
+        height: 9rem;
+        flex-shrink: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: safe flex-end;
       }
       .message {
-        margin: 1rem 0 0;
-        padding: 0.75rem;
+        margin: 0.375rem 0 0;
+        padding: 0.375rem 0.75rem;
         border-radius: 8px;
         background: #06275e;
         text-align: center;
@@ -246,7 +256,7 @@ type CallState =
       .warning {
         background: #b3261e;
         font-weight: 600;
-        font-size: 1.05rem;
+        font-size: 1rem;
       }
       .carers {
         margin-top: 2rem;
@@ -299,14 +309,7 @@ export class PatientComponent implements OnDestroy {
   private latestCall = 0;
   private latestFor = new Map<string, number>();
   /** Buttons whose last call did not get through. */
-  private unsent = signal<string[]>([]);
-  /** The button the screen is following; its own outcome is shown separately. */
-  private currentLabel = signal("");
-  earlierMissed = computed(() =>
-    this.unsent()
-      .filter((label) => label !== this.currentLabel())
-      .join(", ")
-  );
+  unsent = signal<string[]>([]);
 
   private pollHandle: ReturnType<typeof setInterval> | null = null;
 
@@ -354,11 +357,10 @@ export class PatientComponent implements OnDestroy {
   }
 
   // Every press is sent. The screen follows the latest one, and a button that did
-  // not get through stays listed until it is pressed again.
+  // not get through stays named until it is pressed again.
   private sendCall(request: CallRequest, label: string): void {
     const id = ++this.latestCall;
     this.latestFor.set(label, id);
-    this.currentLabel.set(label);
     this.unsent.update((labels) => labels.filter((l) => l !== label));
 
     const show = (state: CallState) => {

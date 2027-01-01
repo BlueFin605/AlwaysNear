@@ -67,7 +67,7 @@ describe("patient calls", () => {
   it("says a failed call may not have been sent", () => {
     press();
     fail();
-    expect(alert()).toContain("may not have been sent");
+    expect(alert()).toContain("may not have reached anyone");
     expect(status()).toBe("");
   });
 
@@ -83,7 +83,7 @@ describe("patient calls", () => {
   it("warns when the call reached no device", () => {
     press();
     answer(0, 0);
-    expect(alert()).toContain("Sent to 0 / 0 device(s)");
+    expect(alert()).toContain("Your call for Water may not have reached anyone");
     expect(status()).toBe("");
   });
 
@@ -93,7 +93,7 @@ describe("patient calls", () => {
     vi.advanceTimersByTime(20_000);
     fixture.detectChanges();
     expect(request.cancelled).toBe(true);
-    expect(alert()).toContain("may not have been sent");
+    expect(alert()).toContain("may not have reached anyone");
   });
 
   it("still warns about an earlier call that failed after a later press", () => {
@@ -104,7 +104,7 @@ describe("patient calls", () => {
     water.flush("nope", { status: 500, statusText: "Server Error" });
     snack.flush({ delivered: 1, attempted: 1 });
     fixture.detectChanges();
-    expect(alert()).toContain("Your earlier call for Water");
+    expect(alert()).toContain("Your call for Water");
     expect(status()).toBe("Sent to 1 / 1 device(s)");
   });
 
@@ -114,7 +114,7 @@ describe("patient calls", () => {
     press(2);
     water.flush({ delivered: 0, attempted: 0 });
     answer(1, 1);
-    expect(alert()).toContain("Your earlier call for Water");
+    expect(alert()).toContain("Your call for Water");
   });
 
   it("reports every earlier call that failed, not only the last", () => {
@@ -155,7 +155,7 @@ describe("patient calls", () => {
     fail();
     press(2);
     answer(1, 1);
-    expect(alert()).toContain("Your earlier call for Water");
+    expect(alert()).toContain("Your call for Water");
   });
 
   it("says nothing about an older call once the same button was pressed again", () => {
@@ -167,6 +167,15 @@ describe("patient calls", () => {
     expect(alert()).toBe("");
   });
 
+  it("names every button that did not get through in one warning", () => {
+    press(0);
+    fail();
+    press(1);
+    fail();
+    expect(page.querySelectorAll('[role="alert"] p')).toHaveLength(1);
+    expect(alert()).toContain("Your call for Water, Tea / Coffee may not have reached anyone");
+  });
+
   it("shows the latest press, not a slower earlier one", () => {
     press();
     const first = http.expectOne(CALL_URL);
@@ -176,7 +185,7 @@ describe("patient calls", () => {
     // The earlier call is still live: flush throws on a cancelled request.
     first.flush({ delivered: 1, attempted: 1 });
     fixture.detectChanges();
-    expect(alert()).toContain("may not have been sent");
+    expect(alert()).toContain("may not have reached anyone");
     expect(status()).toBe("");
   });
 });
