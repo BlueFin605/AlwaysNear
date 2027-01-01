@@ -104,7 +104,7 @@ describe("patient calls", () => {
     water.flush("nope", { status: 500, statusText: "Server Error" });
     snack.flush({ delivered: 1, attempted: 1 });
     fixture.detectChanges();
-    expect(alert()).toContain("Your earlier Water call may not have been sent");
+    expect(alert()).toContain("Your earlier call for Water");
     expect(status()).toBe("Sent to 1 / 1 device(s)");
   });
 
@@ -114,7 +114,7 @@ describe("patient calls", () => {
     press(2);
     water.flush({ delivered: 0, attempted: 0 });
     answer(1, 1);
-    expect(alert()).toContain("reached nobody");
+    expect(alert()).toContain("Your earlier call for Water");
   });
 
   it("reports every earlier call that failed, not only the last", () => {
@@ -148,6 +148,23 @@ describe("patient calls", () => {
   it("keeps the announcement areas on screen before there is anything to say", () => {
     expect(page.querySelector('[role="status"]')).not.toBeNull();
     expect(page.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it("keeps a failure already on screen when another button is pressed", () => {
+    press(0);
+    fail();
+    press(2);
+    answer(1, 1);
+    expect(alert()).toContain("Your earlier call for Water");
+  });
+
+  it("says nothing about an older call once the same button was pressed again", () => {
+    press(0);
+    const first = http.expectOne(CALL_URL);
+    press(0);
+    first.flush("nope", { status: 500, statusText: "Server Error" });
+    answer(1, 1);
+    expect(alert()).toBe("");
   });
 
   it("shows the latest press, not a slower earlier one", () => {

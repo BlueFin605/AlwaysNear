@@ -98,11 +98,9 @@ type CallState =
           }
         </div>
         <div role="alert">
-          @for (missed of missedCalls(); track $index) {
+          @if (earlierMissed(); as names) {
             <p class="message warning">
-              Your earlier {{ missed.label }} call
-              {{ missed.reachedNobody ? "reached nobody" : "may not have been sent" }}. Press it again, or phone your
-              carer.
+              Your earlier call for {{ names }} may not have reached anyone. Press it again, or phone your carer.
             </p>
           }
           @if (callState().step === "failed") {
@@ -299,8 +297,17 @@ export class PatientComponent implements OnDestroy {
   private downAt = new Map<string, number>();
   private activeButton: string | null = null;
   private latestCall = 0;
-  /** Calls that went wrong after a later press had taken over the screen. */
-  missedCalls = signal<{ label: string; reachedNobody: boolean }[]>([]);
+  private latestFor = new Map<string, number>();
+  /** Buttons whose last call did not get through. */
+  private unsent = signal<string[]>([]);
+  /** The button the screen is following; its own outcome is shown separately. */
+  private currentLabel = signal("");
+  earlierMissed = computed(() =>
+    this.unsent()
+      .filter((label) => label !== this.currentLabel())
+      .join(", ")
+  );
+
   private pollHandle: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
@@ -346,18 +353,19 @@ export class PatientComponent implements OnDestroy {
     this.activeButton = null;
   }
 
-  // Every press is sent. The screen follows the latest one, so an earlier success
-  // can never stand in for a later failure; an earlier failure is still reported.
+  // Every press is sent. The screen follows the latest one, and a button that did
+  // not get through stays listed until it is pressed again.
   private sendCall(request: CallRequest, label: string): void {
     const id = ++this.latestCall;
-    // A warning stays until the same thing is asked for again.
-    this.missedCalls.update((missed) => missed.filter((m) => m.label !== label));
+    this.latestFor.set(label, id);
+    this.currentLabel.set(label);
+    this.unsent.update((labels) => labels.filter((l) => l !== label));
+
     const show = (state: CallState) => {
+      const missed = state.step === "failed" || (state.step === "answered" && state.result.delivered === 0);
+      // An older call for the same button says nothing: the newer one will.
+      if (missed && this.latestFor.get(label) === id) this.unsent.update((labels) => [...labels, label]);
       if (id === this.latestCall) this.callState.set(state);
-      else if (state.step === "failed" || (state.step === "answered" && state.result.delivered === 0)) {
-        const reachedNobody = state.step === "answered";
-        this.missedCalls.update((missed) => [...missed, { label, reachedNobody }]);
-      }
     };
     show({ step: "sending" });
     this.api
