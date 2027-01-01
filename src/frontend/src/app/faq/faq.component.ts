@@ -1,4 +1,4 @@
-import { Component, inject } from "@angular/core";
+import { Component, inject, signal } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { AccountMenuComponent } from "../account-menu/account-menu.component";
@@ -23,6 +23,9 @@ import { FaqListComponent } from "./faq-list.component";
         }
       </header>
       <main>
+        @if (signInFailed()) {
+          <p role="alert">Sign-in could not start. Please try again.</p>
+        }
         <h1>Questions and answers</h1>
         <app-faq-list [entries]="entries" [openId]="fragment()" />
       </main>
@@ -69,7 +72,13 @@ export class FaqComponent {
   readonly entries = FAQ;
   readonly fragment = toSignal(this.route.fragment, { initialValue: null });
 
+  readonly signInFailed = signal(false);
+
   signIn(): void {
-    void this.auth.beginLogin();
+    this.signInFailed.set(false);
+    this.auth.beginLogin().catch((err) => {
+      console.error("Failed to start sign-in", err);
+      this.signInFailed.set(true);
+    });
   }
 }

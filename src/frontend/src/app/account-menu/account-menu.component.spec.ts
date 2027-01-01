@@ -1,7 +1,9 @@
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
+import { Observable, of, throwError } from "rxjs";
 import { environment } from "../../environments/environment";
+import { ApiService } from "../api/api.service";
 import { AuthService } from "../auth/auth.service";
 import { testModeInterceptors, testModeProviders } from "../test-mode/test-mode.stand-in";
 import { AccountMenuComponent } from "./account-menu.component";
@@ -82,5 +84,29 @@ describe("account menu", () => {
     await click(trigger());
     await click(element.querySelector<HTMLButtonElement>(".sign-out")!);
     expect(logout).toHaveBeenCalledOnce();
+  });
+});
+
+describe("account menu without a name", () => {
+  async function who(getMe: () => Observable<unknown>): Promise<string | undefined> {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: ApiService, useValue: { getMe } }, { provide: AuthService, useValue: {} }],
+    });
+    const fixture = TestBed.createComponent(AccountMenuComponent);
+    fixture.autoDetectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>("button.trigger")!.click();
+    await fixture.whenStable();
+    return element.querySelector(".who")?.textContent?.trim();
+  }
+
+  it("says Signed in when the profile cannot be loaded", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await who(() => throwError(() => new Error("offline")))).toBe("Signed in");
+    expect(log).toHaveBeenCalled();
+  });
+
+  it("says Signed in when the profile has no name", async () => {
+    expect(await who(() => of({}))).toBe("Signed in");
   });
 });

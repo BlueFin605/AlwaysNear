@@ -62,4 +62,4 @@ configuration is kept outside this repo.
 ## Test mode and screenshots
 
 - Run test mode: `npm run start:test-mode` in `src/frontend`.
-- Retake the screenshots and preview picture: `npm install`, then `npm run screenshots`, in `src/e2e`.
+- Retake the screenshots and preview picture: `npm run screenshots` in `src/e2e`, after the one-off setup in [README.md](README.md).

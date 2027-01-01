@@ -1,4 +1,4 @@
-import { Component, inject } from "@angular/core";
+import { Component, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { AuthService } from "../auth/auth.service";
 import { FAQ } from "../faq/faq-entries";
@@ -16,8 +16,7 @@ interface Feature {
   emoji: string;
   title: string;
   text: string;
-  /** Leave out until the picture exists; the page then shows only the text. */
-  shot?: Screenshot;
+  shot: Screenshot;
 }
 
 /** Public page at `/` for people who are not signed in. */
@@ -31,8 +30,7 @@ interface Feature {
 export class LandingComponent {
   private auth = inject(AuthService);
 
-  /** The picture at the top. Without one, the call button symbols are shown. */
-  readonly heroShot: Screenshot | undefined = {
+  readonly heroShot: Screenshot = {
     src: "/screens/patient.png",
     width: 860,
     height: 1720,
@@ -94,7 +92,13 @@ export class LandingComponent {
 
   readonly questions = FAQ.filter((entry) => entry.onLanding);
 
+  readonly signInFailed = signal(false);
+
   signIn(): void {
-    void this.auth.beginLogin();
+    this.signInFailed.set(false);
+    this.auth.beginLogin().catch((err) => {
+      console.error("Failed to start sign-in", err);
+      this.signInFailed.set(true);
+    });
   }
 }

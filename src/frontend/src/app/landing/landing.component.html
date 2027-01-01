@@ -1,15 +1,14 @@
 <main>
+  @if (signInFailed()) {
+    <p class="note" role="alert">Sign-in could not start. Please try again.</p>
+  }
   <section class="hero">
     <div>
       <h1>AlwaysNear</h1>
       <p class="pitch">A call button for home. Tap what you need, and the person who cares for you gets a notification on their phone.</p>
       <button type="button" class="sign-in" (click)="signIn()">Sign in or sign up</button>
     </div>
-    @if (heroShot; as shot) {
-      <img [src]="shot.src" [width]="shot.width" [height]="shot.height" [alt]="shot.alt" fetchpriority="high" />
-    } @else {
-      <p class="symbols" aria-hidden="true"><span>💧</span><span>☕</span><span>🍪</span><span>💊</span><span>💛</span></p>
-    }
+    <img [src]="heroShot.src" [width]="heroShot.width" [height]="heroShot.height" [alt]="heroShot.alt" fetchpriority="high" />
   </section>
 
   <section aria-labelledby="features">
@@ -20,9 +19,13 @@
           <span class="emoji" aria-hidden="true">{{ feature.emoji }}</span>
           <h3>{{ feature.title }}</h3>
           <p>{{ feature.text }}</p>
-          @if (feature.shot; as shot) {
-            <img loading="lazy" [src]="shot.src" [width]="shot.width" [height]="shot.height" [alt]="shot.alt" />
-          }
+          <img
+            loading="lazy"
+            [src]="feature.shot.src"
+            [width]="feature.shot.width"
+            [height]="feature.shot.height"
+            [alt]="feature.shot.alt"
+          />
         </li>
       }
     </ul>
