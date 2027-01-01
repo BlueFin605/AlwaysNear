@@ -1,0 +1,191 @@
+import { provideHttpClient } from "@angular/common/http";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+import { environment } from "../../environments/environment";
+import { AuthService } from "../auth/auth.service";
+import { PatientComponent } from "./patient.component";
+
+const CALL_URL = `${environment.apiBaseUrl}/call`;
+
+describe("patient calls", () => {
+  let fixture: ComponentFixture<PatientComponent>;
+  let page: HTMLElement;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { idToken: () => undefined, logout: vi.fn() } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(PatientComponent);
+    page = fixture.nativeElement as HTMLElement;
+    http.expectOne(`${environment.apiBaseUrl}/me/carers`).flush([]);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  function press(index = 0): void {
+    const button = page.querySelectorAll<HTMLButtonElement>("button.call")[index];
+    button.dispatchEvent(new PointerEvent("pointerdown"));
+    button.dispatchEvent(new PointerEvent("pointerup"));
+    fixture.detectChanges();
+  }
+
+  const status = () => page.querySelector('[role="status"]')?.textContent?.trim() ?? "";
+  const alert = () => page.querySelector('[role="alert"]')?.textContent?.trim() ?? "";
+
+  function answer(delivered: number, attempted: number): void {
+    http.expectOne(CALL_URL).flush({ delivered, attempted });
+    fixture.detectChanges();
+  }
+
+  function fail(): void {
+    http.expectOne(CALL_URL).flush("nope", { status: 500, statusText: "Server Error" });
+    fixture.detectChanges();
+  }
+
+  it("says it is sending until the answer arrives", () => {
+    press();
+    expect(status()).toBe("Sending…");
+    answer(2, 2);
+    expect(status()).toBe("Sent to 2 / 2 device(s)");
+    expect(alert()).toBe("");
+  });
+
+  it("says a failed call may not have been sent", () => {
+    press();
+    fail();
+    expect(alert()).toContain("may not have reached anyone");
+    expect(status()).toBe("");
+  });
+
+  it("removes an earlier success message when the next call starts", () => {
+    press();
+    answer(1, 1);
+    press();
+    expect(status()).toBe("Sending…");
+    fail();
+    expect(page.textContent).not.toContain("Sent to");
+  });
+
+  it("warns when the call reached no device", () => {
+    press();
+    answer(0, 0);
+    expect(alert()).toContain("Your call for Water may not have reached anyone");
+    expect(status()).toBe("");
+  });
+
+  it("gives up on a call that gets no answer", () => {
+    press();
+    const request = http.expectOne(CALL_URL);
+    vi.advanceTimersByTime(20_000);
+    fixture.detectChanges();
+    expect(request.cancelled).toBe(true);
+    expect(alert()).toContain("may not have reached anyone");
+  });
+
+  it("still warns about an earlier call that failed after a later press", () => {
+    press(0);
+    const water = http.expectOne(CALL_URL);
+    press(2);
+    const snack = http.expectOne(CALL_URL);
+    water.flush("nope", { status: 500, statusText: "Server Error" });
+    snack.flush({ delivered: 1, attempted: 1 });
+    fixture.detectChanges();
+    expect(alert()).toContain("Your call for Water");
+    expect(status()).toBe("Sent to 1 / 1 device(s)");
+  });
+
+  it("warns about an earlier call that reached no device", () => {
+    press(0);
+    const water = http.expectOne(CALL_URL);
+    press(2);
+    water.flush({ delivered: 0, attempted: 0 });
+    answer(1, 1);
+    expect(alert()).toContain("Your call for Water");
+  });
+
+  it("reports every earlier call that failed, not only the last", () => {
+    press(0);
+    const water = http.expectOne(CALL_URL);
+    press(1);
+    const tea = http.expectOne(CALL_URL);
+    press(2);
+    const failure = { status: 500, statusText: "Server Error" };
+    water.flush("nope", failure);
+    tea.flush("nope", failure);
+    answer(1, 1);
+    expect(alert()).toContain("Water");
+    expect(alert()).toContain("Tea / Coffee");
+  });
+
+  it("keeps the earlier warning until the same button is pressed again", () => {
+    press(0);
+    const water = http.expectOne(CALL_URL);
+    press(2);
+    water.flush("nope", { status: 500, statusText: "Server Error" });
+    answer(1, 1);
+    press(1);
+    expect(alert()).toContain("Water");
+    answer(1, 1);
+    press(0);
+    expect(alert()).toBe("");
+    answer(1, 1);
+  });
+
+  it("keeps the announcement areas on screen before there is anything to say", () => {
+    expect(page.querySelector('[role="status"]')).not.toBeNull();
+    expect(page.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it("keeps a failure already on screen when another button is pressed", () => {
+    press(0);
+    fail();
+    press(2);
+    answer(1, 1);
+    expect(alert()).toContain("Your call for Water");
+  });
+
+  it("says nothing about an older call once the same button was pressed again", () => {
+    press(0);
+    const first = http.expectOne(CALL_URL);
+    press(0);
+    first.flush("nope", { status: 500, statusText: "Server Error" });
+    answer(1, 1);
+    expect(alert()).toBe("");
+  });
+
+  it("names every button that did not get through in one warning", () => {
+    press(0);
+    fail();
+    press(1);
+    fail();
+    expect(page.querySelectorAll('[role="alert"] p')).toHaveLength(1);
+    expect(alert()).toContain("Your call for Water, Tea / Coffee may not have reached anyone");
+  });
+
+  it("shows the latest press, not a slower earlier one", () => {
+    press();
+    const first = http.expectOne(CALL_URL);
+    press();
+    const second = http.expectOne(CALL_URL);
+    second.flush("nope", { status: 500, statusText: "Server Error" });
+    // The earlier call is still live: flush throws on a cancelled request.
+    first.flush({ delivered: 1, attempted: 1 });
+    fixture.detectChanges();
+    expect(alert()).toContain("may not have reached anyone");
+    expect(status()).toBe("");
+  });
+});

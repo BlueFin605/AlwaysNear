@@ -1,5 +1,6 @@
 import { Component, OnDestroy, computed, inject, signal } from "@angular/core";
-import { ApiService, CallRequest, CarerSummary } from "../api/api.service";
+import { timeout } from "rxjs";
+import { ApiService, CallRequest, CallResult, CarerSummary } from "../api/api.service";
 import { AccountMenuComponent } from "../account-menu/account-menu.component";
 
 interface ButtonDef {
@@ -22,6 +23,13 @@ const SEVERITY_RANK: Record<Severity, number> = { mild: 1, moderate: 2, urgent: 
 const NEEDLE_DEG: Record<Severity, number> = { mild: -60, moderate: 0, urgent: 60 };
 const HOLD_MODERATE_MS = 700;
 const HOLD_URGENT_MS = 1500;
+const CALL_TIMEOUT_MS = 20_000;
+
+type CallState =
+  | { step: "idle" }
+  | { step: "sending" }
+  | { step: "failed" }
+  | { step: "answered"; result: CallResult };
 
 @Component({
   selector: "app-patient",
@@ -29,57 +37,77 @@ const HOLD_URGENT_MS = 1500;
   imports: [AccountMenuComponent],
   template: `
     <div class="wrap">
-      <header>
-        <h1>AlwaysNear</h1>
-        <app-account-menu />
-      </header>
+      <div class="call-screen">
+        <header>
+          <h1>AlwaysNear</h1>
+          <app-account-menu />
+        </header>
 
-      <section class="dial" aria-label="Urgency dial">
-        <svg viewBox="0 0 240 140" class="dial-svg">
-          <path
-            d="M 30 120 A 90 90 0 0 1 75 42 L 90 68 A 60 60 0 0 0 60 120 Z"
-            class="seg seg-mild"
-            [class.active]="displayedSeverity() === 'mild'"
-            (click)="setSeverity('mild')"
-          />
-          <path
-            d="M 75 42 A 90 90 0 0 1 165 42 L 150 68 A 60 60 0 0 0 90 68 Z"
-            class="seg seg-moderate"
-            [class.active]="displayedSeverity() === 'moderate'"
-            (click)="setSeverity('moderate')"
-          />
-          <path
-            d="M 165 42 A 90 90 0 0 1 210 120 L 180 120 A 60 60 0 0 0 150 68 Z"
-            class="seg seg-urgent"
-            [class.active]="displayedSeverity() === 'urgent'"
-            (click)="setSeverity('urgent')"
-          />
-          <g class="needle" [style.transform]="'rotate(' + needleDeg() + 'deg)'">
-            <line x1="120" y1="120" x2="120" y2="40" class="needle-line" />
-          </g>
-          <circle cx="120" cy="120" r="8" class="pivot" />
-        </svg>
-        <p class="dial-label">{{ displayedSeverity() }}</p>
-      </section>
+        <section class="dial" aria-label="Urgency dial">
+          <svg viewBox="0 0 240 140" class="dial-svg">
+            <path
+              d="M 30 120 A 90 90 0 0 1 75 42 L 90 68 A 60 60 0 0 0 60 120 Z"
+              class="seg seg-mild"
+              [class.active]="displayedSeverity() === 'mild'"
+              (click)="setSeverity('mild')"
+            />
+            <path
+              d="M 75 42 A 90 90 0 0 1 165 42 L 150 68 A 60 60 0 0 0 90 68 Z"
+              class="seg seg-moderate"
+              [class.active]="displayedSeverity() === 'moderate'"
+              (click)="setSeverity('moderate')"
+            />
+            <path
+              d="M 165 42 A 90 90 0 0 1 210 120 L 180 120 A 60 60 0 0 0 150 68 Z"
+              class="seg seg-urgent"
+              [class.active]="displayedSeverity() === 'urgent'"
+              (click)="setSeverity('urgent')"
+            />
+            <g class="needle" [style.transform]="'rotate(' + needleDeg() + 'deg)'">
+              <line x1="120" y1="120" x2="120" y2="40" class="needle-line" />
+            </g>
+            <circle cx="120" cy="120" r="8" class="pivot" />
+          </svg>
+          <p class="dial-label">{{ displayedSeverity() }}</p>
+        </section>
 
-      <section class="buttons">
-        @for (b of buttons; track b.kind) {
-          <button
-            class="call"
-            (pointerdown)="onDown(b, $event)"
-            (pointerup)="onUp(b)"
-            (pointercancel)="onCancel(b)"
-            (pointerleave)="onCancel(b)"
-          >
-            <span class="emoji">{{ b.emoji }}</span>
-            <span class="label">{{ b.label }}</span>
-          </button>
-        }
-      </section>
+        <section class="buttons">
+          @for (b of buttons; track b.kind) {
+            <button
+              class="call"
+              (pointerdown)="onDown(b, $event)"
+              (pointerup)="onUp(b)"
+              (pointercancel)="onCancel(b)"
+              (pointerleave)="onCancel(b)"
+            >
+              <span class="emoji">{{ b.emoji }}</span>
+              <span class="label">{{ b.label }}</span>
+            </button>
+          }
+        </section>
 
-      @if (lastResult()) {
-        <p class="status">Sent to {{ lastResult()!.delivered }} / {{ lastResult()!.attempted }} device(s)</p>
-      }
+        <!-- A fixed space below the buttons, so a message never covers or moves one.
+             Both areas are always present, so screen readers announce what appears in them. -->
+        <div class="news">
+          <div role="status">
+            @if (callState().step === "sending") {
+              <p class="message">Sending…</p>
+            }
+            @if (lastResult(); as result) {
+              @if (result.delivered > 0) {
+                <p class="message">Sent to {{ result.delivered }} / {{ result.attempted }} device(s)</p>
+              }
+            }
+          </div>
+          <div role="alert">
+            @if (notReached().length) {
+              <p class="message warning">
+                Your call for {{ notReached().join(", ") }} may not have reached anyone. Press again, or phone your carer.
+              </p>
+            }
+          </div>
+        </div>
+      </div>
 
       <section class="carers">
         <h2>Carers</h2>
@@ -122,13 +150,21 @@ const HOLD_URGENT_MS = 1500;
       h1 {
         margin: 0;
       }
+      .call-screen {
+        display: flex;
+        flex-direction: column;
+        /* One phone screen, so the message below the buttons is always in view. */
+        height: calc(100dvh - 3rem);
+        /* A screen too short for it all scrolls, rather than overlapping. */
+        min-height: 38rem;
+      }
       .dial {
-        margin: 0.5rem 0 1.25rem;
+        margin: 0 0 0.75rem;
         text-align: center;
       }
       .dial-svg {
         width: 100%;
-        max-width: 260px;
+        max-width: 160px;
         height: auto;
         display: block;
         margin: 0 auto;
@@ -173,15 +209,20 @@ const HOLD_URGENT_MS = 1500;
         letter-spacing: 0.15rem;
       }
       .buttons {
+        /* Takes what is left over: five buttons of 3rem at least, 6rem at most. */
+        flex: 1 1 0;
+        min-height: 16.5rem;
+        max-height: 31.5rem;
         display: grid;
-        gap: 1rem;
+        grid-auto-rows: 1fr;
+        gap: 0.375rem;
       }
       .call {
         display: flex;
         align-items: center;
         gap: 1rem;
-        padding: 1.5rem;
-        font-size: 1.4rem;
+        padding: 0 1.5rem;
+        font-size: 1.3rem;
         border: 2px solid #fff;
         background: rgba(255, 255, 255, 0.06);
         color: #fff;
@@ -193,13 +234,29 @@ const HOLD_URGENT_MS = 1500;
         background: rgba(255, 255, 255, 0.2);
       }
       .emoji {
-        font-size: 2rem;
+        font-size: 1.6rem;
       }
-      .status {
-        margin-top: 1rem;
+      /* A fixed height, so a message appearing moves nothing. A longer one scrolls. */
+      .news {
+        height: 9rem;
+        flex-shrink: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: safe flex-end;
+      }
+      .message {
+        margin: 0.375rem 0 0;
+        padding: 0.375rem 0.75rem;
+        border-radius: 8px;
+        background: #06275e;
         text-align: center;
         font-size: 0.95rem;
-        opacity: 0.85;
+      }
+      .warning {
+        background: #b3261e;
+        font-weight: 600;
+        font-size: 1rem;
       }
       .carers {
         margin-top: 2rem;
@@ -236,7 +293,11 @@ export class PatientComponent implements OnDestroy {
   carers = signal<CarerSummary[]>([]);
   invite = signal<{ code: string; expiresAt: number } | null>(null);
   inviteBusy = signal(false);
-  lastResult = signal<{ delivered: number; attempted: number } | null>(null);
+  callState = signal<CallState>({ step: "idle" });
+  lastResult = computed<CallResult | null>(() => {
+    const state = this.callState();
+    return state.step === "answered" ? state.result : null;
+  });
 
   severity = signal<Severity>("mild");
   holdOverride = signal<Severity | null>(null);
@@ -245,6 +306,11 @@ export class PatientComponent implements OnDestroy {
 
   private downAt = new Map<string, number>();
   private activeButton: string | null = null;
+  private latestCall = 0;
+  private latestFor = new Map<string, number>();
+  /** Buttons whose last call did not get through. */
+  notReached = signal<string[]>([]);
+
   private pollHandle: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
@@ -279,10 +345,7 @@ export class PatientComponent implements OnDestroy {
     this.holdOverride.set(null);
     this.activeButton = null;
 
-    this.api.call({ kind: b.kind, severity: sev }).subscribe({
-      next: (r) => this.lastResult.set(r),
-      error: (err) => console.error("call failed", err),
-    });
+    this.sendCall({ kind: b.kind, severity: sev }, b.label);
   }
 
   onCancel(b: ButtonDef): void {
@@ -291,6 +354,32 @@ export class PatientComponent implements OnDestroy {
     this.clearPoll();
     this.holdOverride.set(null);
     this.activeButton = null;
+  }
+
+  // Every press is sent. The screen follows the latest one, and a button that did
+  // not get through stays named until it is pressed again.
+  private sendCall(request: CallRequest, label: string): void {
+    const id = ++this.latestCall;
+    this.latestFor.set(label, id);
+    this.notReached.update((labels) => labels.filter((l) => l !== label));
+
+    const show = (state: CallState) => {
+      const missed = state.step === "failed" || (state.step === "answered" && state.result.delivered === 0);
+      // An older call for the same button says nothing: the newer one will.
+      if (missed && this.latestFor.get(label) === id) this.notReached.update((labels) => [...labels, label]);
+      if (id === this.latestCall) this.callState.set(state);
+    };
+    show({ step: "sending" });
+    this.api
+      .call(request)
+      .pipe(timeout(CALL_TIMEOUT_MS))
+      .subscribe({
+        next: (result) => show({ step: "answered", result }),
+        error: (err) => {
+          console.error("call failed", err);
+          show({ step: "failed" });
+        },
+      });
   }
 
   newInvite(): void {
