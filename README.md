@@ -25,7 +25,7 @@ From `src/frontend/`, after `npm ci`:
 
 - `npm test` runs the tests once, without a browser, and exits.
 - `npm run start:test-mode` serves the app with a stand-in sign-in and made-up API replies, so the signed-in screens open without a deployed backend.
-- `npm run build` makes the production build, then fails if any test mode code is in it.
+- `npm run build` makes the production build, then fails if any test mode code is in it. Build for production only this way: `ng build` on its own skips the step that writes `src/index.production.html` and the test mode check.
 
 Test mode reads two session storage keys. Set them in the browser's developer tools, then reload:
 

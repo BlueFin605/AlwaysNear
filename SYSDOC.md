@@ -49,6 +49,7 @@ pitch and how-it-works flow.
   Playwright is not installed by the frontend build.
 - `src/frontend/scripts/build-env.mjs` — runs before every `npm run build` and
   writes `src/index.production.html`: `index.html` plus the `og:image` tags.
+  A bare `ng build` skips it, so build for production with `npm run build`.
 - `src/frontend/src/app/faq/` — the public `/faq`. `faq-entries.ts` is the one
   list of questions; the landing page shows those marked `onLanding`.
 - `src/frontend/src/app/test-mode/` — local test mode. `test-mode.ts` is the
