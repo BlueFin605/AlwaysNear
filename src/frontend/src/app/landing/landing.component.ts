@@ -92,13 +92,14 @@ export class LandingComponent {
 
   readonly questions = FAQ.filter((entry) => entry.onLanding);
 
-  readonly signInFailed = signal(false);
+  /** Which button's sign-in failed, so the message shows beside it. */
+  readonly failedAt = signal<"hero" | "closing" | null>(null);
 
-  signIn(): void {
-    this.signInFailed.set(false);
+  signIn(from: "hero" | "closing"): void {
+    this.failedAt.set(null);
     this.auth.beginLogin().catch((err) => {
       console.error("Failed to start sign-in", err);
-      this.signInFailed.set(true);
+      this.failedAt.set(from);
     });
   }
 }

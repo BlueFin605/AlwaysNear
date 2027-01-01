@@ -91,6 +91,19 @@ describe("public pages", () => {
     expect(beginLogin).toHaveBeenCalledOnce();
   });
 
+  it("says so on the FAQ when sign-in cannot start", async () => {
+    sessionStorage.setItem(SIGNED_OUT_KEY, "1");
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(TestBed.inject(AuthService), "beginLogin").mockRejectedValue(new Error("no crypto"));
+    const harness = await RouterTestingHarness.create("/faq");
+    const page = harness.fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>("button.sign-in")!.click();
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(page.querySelector('[role="alert"]')?.textContent).toContain("could not start");
+    });
+  });
+
   it("gives someone signed in the account button on the FAQ instead of sign-in", async () => {
     const page = await open("/faq");
     expect(page.querySelector("app-account-menu")).not.toBeNull();

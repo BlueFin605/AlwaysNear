@@ -1,12 +1,12 @@
 <main>
-  @if (signInFailed()) {
-    <p class="note" role="alert">Sign-in could not start. Please try again.</p>
-  }
   <section class="hero">
     <div>
       <h1>AlwaysNear</h1>
       <p class="pitch">A call button for home. Tap what you need, and the person who cares for you gets a notification on their phone.</p>
-      <button type="button" class="sign-in" (click)="signIn()">Sign in or sign up</button>
+      <button type="button" class="sign-in" (click)="signIn('hero')">Sign in or sign up</button>
+      @if (failedAt() === "hero") {
+        <p class="note" role="alert">Sign-in could not start. Please try again.</p>
+      }
     </div>
     <img [src]="heroShot.src" [width]="heroShot.width" [height]="heroShot.height" [alt]="heroShot.alt" fetchpriority="high" />
   </section>
@@ -64,7 +64,10 @@
 
   <section class="closing">
     <h2>Set it up together</h2>
-    <button type="button" class="sign-in" (click)="signIn()">Sign in or sign up</button>
+    <button type="button" class="sign-in" (click)="signIn('closing')">Sign in or sign up</button>
+    @if (failedAt() === "closing") {
+      <p class="note" role="alert">Sign-in could not start. Please try again.</p>
+    }
   </section>
 </main>
 

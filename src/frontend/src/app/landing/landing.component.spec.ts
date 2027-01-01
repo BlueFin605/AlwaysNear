@@ -44,12 +44,17 @@ describe("landing page", () => {
     expect(beginLogin).toHaveBeenCalledTimes(2);
   });
 
-  it("says so when sign-in cannot start", async () => {
+  it.each([
+    [0, ".hero"],
+    [1, ".closing"],
+  ])("says so beside button %i when sign-in cannot start", async (index, section) => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     beginLogin.mockRejectedValueOnce(new Error("no crypto"));
-    page.querySelector<HTMLButtonElement>("button.sign-in")!.click();
+    page.querySelectorAll<HTMLButtonElement>("button.sign-in")[index].click();
     await fixture.whenStable();
-    expect(page.querySelector('[role="alert"]')?.textContent).toContain("could not start");
+    const alerts = page.querySelectorAll('[role="alert"]');
+    expect(alerts).toHaveLength(1);
+    expect(page.querySelector(`${section} [role="alert"]`)?.textContent).toContain("could not start");
   });
 
   it("shows a described and sized picture at the top and for each feature", () => {
