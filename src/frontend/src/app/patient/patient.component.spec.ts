@@ -36,8 +36,8 @@ describe("patient calls", () => {
     vi.restoreAllMocks();
   });
 
-  function press(): void {
-    const button = page.querySelector<HTMLButtonElement>("button.call")!;
+  function press(index = 0): void {
+    const button = page.querySelectorAll<HTMLButtonElement>("button.call")[index];
     button.dispatchEvent(new PointerEvent("pointerdown"));
     button.dispatchEvent(new PointerEvent("pointerup"));
     fixture.detectChanges();
@@ -94,6 +94,43 @@ describe("patient calls", () => {
     fixture.detectChanges();
     expect(request.cancelled).toBe(true);
     expect(alert()).toContain("may not have been sent");
+  });
+
+  it("still warns about an earlier call that failed after a later press", () => {
+    press(0);
+    const water = http.expectOne(CALL_URL);
+    press(2);
+    const snack = http.expectOne(CALL_URL);
+    water.flush("nope", { status: 500, statusText: "Server Error" });
+    snack.flush({ delivered: 1, attempted: 1 });
+    fixture.detectChanges();
+    expect(alert()).toContain("Your earlier Water call may not have been sent");
+    expect(status()).toBe("Sent to 1 / 1 device(s)");
+  });
+
+  it("warns about an earlier call that reached no device", () => {
+    press(0);
+    const water = http.expectOne(CALL_URL);
+    press(2);
+    water.flush({ delivered: 0, attempted: 0 });
+    answer(1, 1);
+    expect(alert()).toContain("Your earlier Water call may not have been sent");
+  });
+
+  it("clears the earlier warning at the next press", () => {
+    press(0);
+    const water = http.expectOne(CALL_URL);
+    press(2);
+    water.flush("nope", { status: 500, statusText: "Server Error" });
+    answer(1, 1);
+    press(0);
+    expect(alert()).toBe("");
+    answer(1, 1);
+  });
+
+  it("keeps the announcement areas on screen before there is anything to say", () => {
+    expect(page.querySelector('[role="status"]')).not.toBeNull();
+    expect(page.querySelector('[role="alert"]')).not.toBeNull();
   });
 
   it("shows the latest press, not a slower earlier one", () => {

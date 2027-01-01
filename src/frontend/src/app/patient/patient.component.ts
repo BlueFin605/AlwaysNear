@@ -85,25 +85,36 @@ type CallState =
         }
       </section>
 
-      @switch (callState().step) {
-        @case ("sending") {
-          <p class="status" role="status">Sending…</p>
-        }
-        @case ("failed") {
-          <p class="status warning" role="alert">
-            Your call may not have been sent. Press again, or phone your carer.
-          </p>
-        }
-      }
-      @if (lastResult(); as result) {
-        @if (result.delivered > 0) {
-          <p class="status" role="status">Sent to {{ result.delivered }} / {{ result.attempted }} device(s)</p>
-        } @else {
-          <p class="status warning" role="alert">
-            Nobody was reached. Sent to 0 / {{ result.attempted }} device(s). Phone your carer.
-          </p>
-        }
-      }
+      <!-- Both areas are always present, so screen readers announce what appears in them. -->
+      <div class="news">
+        <div role="status">
+          @if (callState().step === "sending") {
+            <p class="message">Sending…</p>
+          }
+          @if (lastResult(); as result) {
+            @if (result.delivered > 0) {
+              <p class="message">Sent to {{ result.delivered }} / {{ result.attempted }} device(s)</p>
+            }
+          }
+        </div>
+        <div role="alert">
+          @if (missedCall(); as label) {
+            <p class="message warning">
+              Your earlier {{ label }} call may not have been sent. Press it again, or phone your carer.
+            </p>
+          }
+          @if (callState().step === "failed") {
+            <p class="message warning">Your call may not have been sent. Press again, or phone your carer.</p>
+          }
+          @if (lastResult(); as result) {
+            @if (result.delivered === 0) {
+              <p class="message warning">
+                Nobody was reached. Sent to 0 / {{ result.attempted }} device(s). Phone your carer.
+              </p>
+            }
+          }
+        </div>
+      </div>
 
       <section class="carers">
         <h2>Carers</h2>
@@ -220,9 +231,11 @@ type CallState =
         font-size: 2rem;
       }
       /* Stays on screen: this sits below the buttons, off a phone's first screen. */
-      .status {
+      .news {
         position: sticky;
         bottom: 0.75rem;
+      }
+      .message {
         margin: 1rem 0 0;
         padding: 0.75rem;
         border-radius: 8px;
@@ -284,6 +297,8 @@ export class PatientComponent implements OnDestroy {
   private downAt = new Map<string, number>();
   private activeButton: string | null = null;
   private latestCall = 0;
+  /** Label of a call that failed after a later press had taken over the screen. */
+  missedCall = signal<string | null>(null);
   private pollHandle: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
@@ -318,7 +333,7 @@ export class PatientComponent implements OnDestroy {
     this.holdOverride.set(null);
     this.activeButton = null;
 
-    this.sendCall({ kind: b.kind, severity: sev });
+    this.sendCall({ kind: b.kind, severity: sev }, b.label);
   }
 
   onCancel(b: ButtonDef): void {
@@ -329,12 +344,16 @@ export class PatientComponent implements OnDestroy {
     this.activeButton = null;
   }
 
-  // Every press is sent; only the latest one's outcome is shown, so an earlier
-  // success can never stand in for a later failure.
-  private sendCall(request: CallRequest): void {
+  // Every press is sent. The screen follows the latest one, so an earlier success
+  // can never stand in for a later failure; an earlier failure is still reported.
+  private sendCall(request: CallRequest, label: string): void {
     const id = ++this.latestCall;
+    this.missedCall.set(null);
     const show = (state: CallState) => {
       if (id === this.latestCall) this.callState.set(state);
+      else if (state.step === "failed" || (state.step === "answered" && state.result.delivered === 0)) {
+        this.missedCall.set(label);
+      }
     };
     show({ step: "sending" });
     this.api
