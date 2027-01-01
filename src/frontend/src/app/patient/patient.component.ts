@@ -234,6 +234,8 @@ type CallState =
       .news {
         position: sticky;
         bottom: 0.75rem;
+        /* A tap on a message reaches the call button behind it. */
+        pointer-events: none;
       }
       .message {
         margin: 1rem 0 0;
