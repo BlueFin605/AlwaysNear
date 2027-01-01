@@ -1,11 +1,22 @@
 import { Routes } from "@angular/router";
-import { authGuard } from "./auth/auth.guard";
+import { authGuard, resolveSignedIn, whenSignedIn } from "./auth/auth.guard";
 
 export const routes: Routes = [
   {
     path: "",
+    pathMatch: "full",
+    canMatch: [whenSignedIn],
     loadComponent: () => import("./home/home.component").then((m) => m.HomeComponent),
-    canActivate: [authGuard],
+  },
+  {
+    path: "",
+    pathMatch: "full",
+    loadComponent: () => import("./landing/landing.component").then((m) => m.LandingComponent),
+  },
+  {
+    path: "faq",
+    resolve: { signedIn: resolveSignedIn },
+    loadComponent: () => import("./faq/faq.component").then((m) => m.FaqComponent),
   },
   {
     path: "auth/callback",

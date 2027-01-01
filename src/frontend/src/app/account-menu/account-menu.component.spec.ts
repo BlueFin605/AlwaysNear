@@ -1,5 +1,6 @@
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
 import { environment } from "../../environments/environment";
 import { AuthService } from "../auth/auth.service";
 import { testModeInterceptors, testModeProviders } from "../test-mode/test-mode.stand-in";
@@ -12,7 +13,7 @@ describe("account menu", () => {
   beforeEach(async () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withInterceptors(testModeInterceptors)), ...testModeProviders],
+      providers: [provideRouter([{ path: "faq", children: [] }]), provideHttpClient(withInterceptors(testModeInterceptors)), ...testModeProviders],
     });
     fixture = TestBed.createComponent(AccountMenuComponent);
     element = fixture.nativeElement as HTMLElement;
@@ -43,10 +44,10 @@ describe("account menu", () => {
     expect(panel()).toBeNull();
   });
 
-  it("lists who is signed in, then Sign out, then the version", async () => {
+  it("lists who is signed in, then FAQ, then Sign out, then the version", async () => {
     await click(trigger());
     const items = Array.from(panel()!.children, (child) => child.textContent?.trim());
-    expect(items).toEqual(["Alex Example", "Sign out", `v${environment.version}`]);
+    expect(items).toEqual(["Alex Example", "FAQ", "Sign out", `v${environment.version}`]);
   });
 
   it("closes on an outside click but not on a click inside it", async () => {
@@ -66,6 +67,14 @@ describe("account menu", () => {
 
     expect(panel()).toBeNull();
     expect(document.activeElement).toBe(trigger());
+  });
+
+  it("leads to the FAQ and closes", async () => {
+    await click(trigger());
+    const link = panel()!.querySelector("a")!;
+    expect(link.getAttribute("href")).toBe("/faq");
+    await click(link);
+    expect(panel()).toBeNull();
   });
 
   it("signs out", async () => {

@@ -1,4 +1,5 @@
 import { Component, ElementRef, inject, signal, viewChild } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { environment } from "../../environments/environment";
 import { ApiService } from "../api/api.service";
 import { AuthService } from "../auth/auth.service";
@@ -6,6 +7,7 @@ import { AuthService } from "../auth/auth.service";
 @Component({
   selector: "app-account-menu",
   standalone: true,
+  imports: [RouterLink],
   host: {
     "(document:click)": "onDocumentClick($event)",
     "(document:keydown.escape)": "onEscape()",
@@ -29,7 +31,8 @@ import { AuthService } from "../auth/auth.service";
     @if (open()) {
       <div class="panel" id="account-panel">
         <p class="who">{{ name() ?? "Signed in" }}</p>
-        <button type="button" class="sign-out" (click)="signOut()">Sign out</button>
+        <a class="item" routerLink="/faq" (click)="open.set(false)">FAQ</a>
+        <button type="button" class="item sign-out" (click)="signOut()">Sign out</button>
         <p class="version">v{{ version }}</p>
       </div>
     }
@@ -78,18 +81,24 @@ import { AuthService } from "../auth/auth.service";
         padding: 0.5rem;
         overflow-wrap: anywhere;
       }
-      .sign-out {
+      .item {
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
         width: 100%;
         min-height: 48px;
         padding: 0 0.5rem;
         border: none;
         border-top: 1px solid rgba(255, 255, 255, 0.2);
-        border-bottom: 1px solid rgba(255, 255, 255, 0.2);
         background: transparent;
         color: #fff;
         text-align: left;
+        text-decoration: none;
       }
-      .sign-out:hover {
+      .sign-out {
+        border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+      }
+      .item:hover {
         background: rgba(255, 255, 255, 0.1);
       }
       .version {

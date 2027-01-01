@@ -37,6 +37,12 @@ pitch and how-it-works flow.
 - `config.example.json` — template for the private `config.json` an
   operator fills in; the real one is kept outside this repo, per `README.md`.
 
+- `src/frontend/src/app/landing/` — the public page at `/` for visitors. Someone
+  signed in gets `home/` at the same address, which sends them on by role.
+  Each feature, and the top of the page, takes an optional `Screenshot`; with
+  none set, no picture is shown.
+- `src/frontend/src/app/faq/` — the public `/faq`. `faq-entries.ts` is the one
+  list of questions; the landing page shows those marked `onLanding`.
 - `src/frontend/src/app/test-mode/` — local test mode. `test-mode.ts` is the
   empty default; the `test-mode` configuration in `angular.json` replaces it
   with `test-mode.stand-in.ts`. `src/frontend/scripts/check-production-build.mjs`
