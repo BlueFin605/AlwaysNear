@@ -26,11 +26,12 @@ jobs:
             echo "Frontend not yet scaffolded — skipping."
           fi
 
-      - name: Install + build
+      - name: Install + test + build
         if: steps.detect.outputs.present == 'true'
         working-directory: src/frontend
         run: |
           npm ci
+          npm test
           npm run build
 
   backend:

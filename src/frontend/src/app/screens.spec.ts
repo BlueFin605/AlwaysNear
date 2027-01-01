@@ -1,0 +1,56 @@
+import { provideHttpClient, withInterceptors } from "@angular/common/http";
+import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+import { RouterTestingHarness } from "@angular/router/testing";
+import { provideServiceWorker } from "@angular/service-worker";
+import { routes } from "./app.routes";
+import { AuthService } from "./auth/auth.service";
+import { PERSONA_KEY, SIGNED_OUT_KEY, testModeInterceptors, testModeProviders } from "./test-mode/test-mode.stand-in";
+
+describe("signed-in screens", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(withInterceptors(testModeInterceptors)),
+        provideServiceWorker("ngsw-worker.js", { enabled: false }),
+        ...testModeProviders,
+      ],
+    });
+  });
+
+  async function open(url: string): Promise<HTMLElement> {
+    const harness = await RouterTestingHarness.create(url);
+    await harness.fixture.whenStable();
+    return harness.fixture.nativeElement as HTMLElement;
+  }
+
+  it("shows the patient their call buttons and carers", async () => {
+    sessionStorage.setItem(PERSONA_KEY, "patient");
+    const page = await open("/patient");
+    expect(page.querySelectorAll("button.call")).toHaveLength(5);
+    expect(page.textContent).toContain("Robin Example");
+  });
+
+  it("shows a linked carer their recent calls", async () => {
+    sessionStorage.setItem(PERSONA_KEY, "carer");
+    const page = await open("/carer");
+    expect(page.textContent).toContain("Linked.");
+    expect(page.textContent).toContain("No calls yet.");
+  });
+
+  it("asks an unlinked carer for an invite code", async () => {
+    sessionStorage.setItem(PERSONA_KEY, "carer-unlinked");
+    const page = await open("/carer");
+    expect(page.querySelector("input")).not.toBeNull();
+  });
+
+  it("starts sign-in instead of showing a screen when signed out", async () => {
+    sessionStorage.setItem(SIGNED_OUT_KEY, "1");
+    const beginLogin = vi.spyOn(TestBed.inject(AuthService), "beginLogin");
+    const page = await open("/patient");
+    expect(beginLogin).toHaveBeenCalledOnce();
+    expect(page.querySelector("button.call")).toBeNull();
+  });
+});

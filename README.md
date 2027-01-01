@@ -18,6 +18,23 @@ Inspired by airline seatback panels — small, focused, fun.
 3. The "patient" taps a request button → `POST /call` → backend sends a Web Push to every other registered device for the same user/household.
 4. The "carer" phone's service worker shows the notification (and a sound).
 
+## Running the frontend locally
+
+From `src/frontend/`, after `npm ci`:
+
+- `npm test` runs the tests once, without a browser, and exits.
+- `npm run start:test-mode` serves the app with a stand-in sign-in and made-up API replies, so the signed-in screens open without a deployed backend.
+- `npm run build` makes the production build, then fails if any test mode code is in it.
+
+Test mode reads two session storage keys. Set them in the browser's developer tools, then reload:
+
+| Key | Value | Effect |
+| --- | --- | --- |
+| `alwaysnear.testMode.signedOut` | any | Stays signed out until the key is removed. "Sign out" sets it. |
+| `alwaysnear.testMode.persona` | `new` (default), `patient`, `carer-unlinked`, `carer` | Who is signed in. Choosing a role or linking with an invite code updates it. |
+
+Any six-character invite code links a carer, except `EXPIRE`, which is refused. Push notifications do not work in test mode.
+
 ## Deployment
 
 This is the public, generic code. Deployment configuration is kept outside this repo.
