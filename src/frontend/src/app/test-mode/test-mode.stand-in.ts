@@ -1,15 +1,19 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpRequest, HttpResponse } from "@angular/common/http";
 import { Injectable, Provider, isDevMode } from "@angular/core";
-import { of, throwError } from "rxjs";
+import { SwPush } from "@angular/service-worker";
+import { NEVER, fromEvent, map, of, throwError } from "rxjs";
 import { environment } from "../../environments/environment";
 import { CallResult, CarerSummary, InviteResponse, Role, UserRecord } from "../api/api.service";
 import { AuthService } from "../auth/auth.service";
+import { PushService, PushStatus } from "../push/push.service";
 
 // Replaces test-mode.ts in the "test-mode" build configuration only.
 // scripts/check-production-build.mjs fails a production build that contains
 // the "alwaysnear.testMode" text, so keep that prefix on the keys below.
 export const SIGNED_OUT_KEY = "alwaysnear.testMode.signedOut";
 export const PERSONA_KEY = "alwaysnear.testMode.persona";
+/** Dispatch a CustomEvent with this name on window to make a call arrive. Its detail is the call. */
+export const CALL_EVENT = "alwaysnear.testMode.call";
 
 export const LINKED_PATIENT_ID = "test-patient";
 export const EXPIRED_INVITE_CODE = "EXPIRE";
@@ -140,5 +144,23 @@ export const standInApiInterceptor: HttpInterceptorFn = (req, next) => {
   return of(new HttpResponse({ status, body, url: req.url }));
 };
 
-export const testModeProviders: Provider[] = [{ provide: AuthService, useClass: StandInAuthService }];
+/** There is no service worker in test mode, so calls arrive as events on window instead. */
+const standInSwPush: Pick<SwPush, "isEnabled" | "messages" | "notificationClicks"> = {
+  isEnabled: true,
+  messages: fromEvent<CustomEvent<object>>(window, CALL_EVENT).pipe(map((event) => event.detail)),
+  notificationClicks: NEVER,
+};
+
+@Injectable()
+export class StandInPushService extends PushService {
+  override async ensureSubscribed(): Promise<PushStatus> {
+    return "ok";
+  }
+}
+
+export const testModeProviders: Provider[] = [
+  { provide: AuthService, useClass: StandInAuthService },
+  { provide: SwPush, useValue: standInSwPush },
+  { provide: PushService, useClass: StandInPushService },
+];
 export const testModeInterceptors: HttpInterceptorFn[] = [standInApiInterceptor];

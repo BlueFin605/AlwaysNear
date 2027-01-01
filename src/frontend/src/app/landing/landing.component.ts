@@ -4,7 +4,7 @@ import { AuthService } from "../auth/auth.service";
 import { FAQ } from "../faq/faq-entries";
 import { FaqListComponent } from "../faq/faq-list.component";
 
-/** A picture of the real app, kept in public/screens. */
+/** A picture of the real app, in public/screens. Made by e2e/screenshots/capture.mjs. */
 export interface Screenshot {
   src: string;
   width: number;
@@ -31,29 +31,58 @@ interface Feature {
 export class LandingComponent {
   private auth = inject(AuthService);
 
-  /** The picture at the top. The call button symbols stand in until it exists. */
-  readonly heroShot: Screenshot | undefined = undefined;
+  /** The picture at the top. Without one, the call button symbols are shown. */
+  readonly heroShot: Screenshot | undefined = {
+    src: "/screens/patient.png",
+    width: 860,
+    height: 1720,
+    alt: "The patient's screen: a dial from mild to urgent, above big buttons for Water, Tea / Coffee, Snack, Medication and Just need you here",
+  };
 
   readonly features: readonly Feature[] = [
     {
       emoji: "💧",
       title: "Ask with one tap",
       text: "Five big buttons: Water, Tea / Coffee, Snack, Medication and Just need you here.",
+      shot: {
+        src: "/screens/sent.png",
+        width: 860,
+        height: 1120,
+        alt: "The call buttons, and below them a line saying the call was sent to 2 of 2 devices",
+      },
     },
     {
       emoji: "⏱️",
       title: "Say how urgent it is",
       text: "Set the dial to mild, moderate or urgent, or hold a button for longer to raise it.",
+      shot: {
+        src: "/screens/urgent.png",
+        width: 860,
+        height: 1120,
+        alt: "The dial pointing at urgent while the Water button is held down",
+      },
     },
     {
       emoji: "🔔",
       title: "Their phone tells them",
       text: "Carers get a notification with your name, what you need and how urgent it is, even when AlwaysNear is not open.",
+      shot: {
+        src: "/screens/carer.png",
+        width: 860,
+        height: 1120,
+        alt: "The carer's screen with notifications on, listing three calls with how urgent each one was and when it came",
+      },
     },
     {
       emoji: "💛",
       title: "Share the caring",
       text: "Link more than one carer. Every call goes to all of them.",
+      shot: {
+        src: "/screens/carers.png",
+        width: 860,
+        height: 1120,
+        alt: "The patient's list of carers, with two made-up names and a link to invite another",
+      },
     },
   ];
 

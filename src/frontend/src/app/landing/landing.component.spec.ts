@@ -44,7 +44,15 @@ describe("landing page", () => {
     expect(beginLogin).toHaveBeenCalledTimes(2);
   });
 
-  it("shows no picture that has no file yet", () => {
-    expect(page.querySelectorAll("img")).toHaveLength(0);
+  it("shows a described and sized picture at the top and for each feature", () => {
+    const pictures = Array.from(page.querySelectorAll("img"));
+    expect(pictures).toHaveLength(5);
+    for (const picture of pictures) {
+      expect(picture.getAttribute("src")).toMatch(/^\/screens\/[a-z]+\.png$/);
+      expect(picture.alt).not.toBe("");
+      expect(picture.width).toBeGreaterThan(0);
+      expect(picture.height).toBeGreaterThan(0);
+    }
+    expect(pictures.filter((picture) => picture.getAttribute("loading") !== "lazy")).toHaveLength(1);
   });
 });

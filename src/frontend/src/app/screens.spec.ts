@@ -5,7 +5,7 @@ import { RouterTestingHarness } from "@angular/router/testing";
 import { provideServiceWorker } from "@angular/service-worker";
 import { routes } from "./app.routes";
 import { AuthService } from "./auth/auth.service";
-import { PERSONA_KEY, SIGNED_OUT_KEY, testModeInterceptors, testModeProviders } from "./test-mode/test-mode.stand-in";
+import { CALL_EVENT, PERSONA_KEY, SIGNED_OUT_KEY, testModeInterceptors, testModeProviders } from "./test-mode/test-mode.stand-in";
 
 describe("signed-in screens", () => {
   beforeEach(() => {
@@ -38,6 +38,15 @@ describe("signed-in screens", () => {
     const page = await open("/carer");
     expect(page.textContent).toContain("Linked.");
     expect(page.textContent).toContain("No calls yet.");
+  });
+
+  it("lists a call that arrives while the carer's screen is open", async () => {
+    sessionStorage.setItem(PERSONA_KEY, "carer");
+    const harness = await RouterTestingHarness.create("/carer");
+    await harness.fixture.whenStable();
+    window.dispatchEvent(new CustomEvent(CALL_EVENT, { detail: { kind: "water", severity: "urgent", at: Date.now() } }));
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.querySelector(".recent li")?.textContent).toContain("urgent");
   });
 
   it("asks an unlinked carer for an invite code", async () => {

@@ -7,6 +7,7 @@ Inspired by airline seatback panels — small, focused, fun.
 ## What this repo contains
 
 - `src/frontend/` — Angular PWA (call buttons + service worker for receiving pushes)
+- `src/e2e/` — script that takes the landing page's pictures
 - `src/backend/` — Node.js Lambda that registers Web Push subscriptions and dispatches notifications
 - `cdk/` — C# CDK project: S3 + CloudFront + Route53 + Cognito + Lambda + API Gateway + DynamoDB + SSM Parameter Store (VAPID)
 - `config.example.json` — fill in to deploy your own instance
@@ -33,7 +34,27 @@ Test mode reads two session storage keys. Set them in the browser's developer to
 | `alwaysnear.testMode.signedOut` | any | Stays signed out until the key is removed. "Sign out" sets it. |
 | `alwaysnear.testMode.persona` | `new` (default), `patient`, `carer-unlinked`, `carer` | Who is signed in. Choosing a role or linking with an invite code updates it. |
 
-Any six-character invite code links a carer, except `EXPIRE`, which is refused. Push notifications do not work in test mode.
+Any six-character invite code links a carer, except `EXPIRE`, which is refused. Real push notifications do not work in test mode. To make a call arrive on the carer's screen, run this in the browser's console:
+
+```js
+dispatchEvent(new CustomEvent("alwaysnear.testMode.call", { detail: { kind: "water", severity: "mild", at: Date.now() } }));
+```
+
+## Landing page pictures
+
+Take them again when a screen they show changes. From `src/e2e/`, with the frontend's packages installed:
+
+```
+npm ci
+npx playwright install chromium
+npm run screenshots
+```
+
+The script starts local test mode itself and writes to `src/frontend/public/screens/`.
+
+## Link preview
+
+Set `NG_APP_COGNITO_REDIRECT_URI` to the site's sign-in return address (`https://<your domain>/auth/callback`) when running `npm run build`. The picture in a link preview needs the site's full address, and the build takes it from there. Without it the build works, but a shared link shows no picture.
 
 ## Deployment
 

@@ -6,8 +6,9 @@
     "ng": "ng",
     "start": "ng serve",
     "start:test-mode": "ng serve --configuration test-mode",
-    "test": "ng test --no-watch",
-    "build": "ng build --configuration production",
+    "test": "npm run test:scripts && ng test --no-watch",
+    "test:scripts": "node --test scripts/index-html.test.mjs",
+    "build": "node scripts/build-env.mjs && ng build --configuration production",
     "postbuild": "node scripts/check-production-build.mjs",
     "build:dev": "ng build --configuration development",
     "watch": "ng build --watch --configuration development"
