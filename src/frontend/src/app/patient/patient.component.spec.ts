@@ -114,7 +114,21 @@ describe("patient calls", () => {
     press(2);
     water.flush({ delivered: 0, attempted: 0 });
     answer(1, 1);
-    expect(alert()).toContain("Your earlier Water call may not have been sent");
+    expect(alert()).toContain("reached nobody");
+  });
+
+  it("reports every earlier call that failed, not only the last", () => {
+    press(0);
+    const water = http.expectOne(CALL_URL);
+    press(1);
+    const tea = http.expectOne(CALL_URL);
+    press(2);
+    const failure = { status: 500, statusText: "Server Error" };
+    water.flush("nope", failure);
+    tea.flush("nope", failure);
+    answer(1, 1);
+    expect(alert()).toContain("Water");
+    expect(alert()).toContain("Tea / Coffee");
   });
 
   it("clears the earlier warning at the next press", () => {

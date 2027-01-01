@@ -98,9 +98,11 @@ type CallState =
           }
         </div>
         <div role="alert">
-          @if (missedCall(); as label) {
+          @for (missed of missedCalls(); track $index) {
             <p class="message warning">
-              Your earlier {{ label }} call may not have been sent. Press it again, or phone your carer.
+              Your earlier {{ missed.label }} call
+              {{ missed.reachedNobody ? "reached nobody" : "may not have been sent" }}. Press it again, or phone your
+              carer.
             </p>
           }
           @if (callState().step === "failed") {
@@ -234,8 +236,6 @@ type CallState =
       .news {
         position: sticky;
         bottom: 0.75rem;
-        /* A tap on a message reaches the call button behind it. */
-        pointer-events: none;
       }
       .message {
         margin: 1rem 0 0;
@@ -299,8 +299,8 @@ export class PatientComponent implements OnDestroy {
   private downAt = new Map<string, number>();
   private activeButton: string | null = null;
   private latestCall = 0;
-  /** Label of a call that failed after a later press had taken over the screen. */
-  missedCall = signal<string | null>(null);
+  /** Calls that went wrong after a later press had taken over the screen. */
+  missedCalls = signal<{ label: string; reachedNobody: boolean }[]>([]);
   private pollHandle: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
@@ -350,11 +350,12 @@ export class PatientComponent implements OnDestroy {
   // can never stand in for a later failure; an earlier failure is still reported.
   private sendCall(request: CallRequest, label: string): void {
     const id = ++this.latestCall;
-    this.missedCall.set(null);
+    this.missedCalls.set([]);
     const show = (state: CallState) => {
       if (id === this.latestCall) this.callState.set(state);
       else if (state.step === "failed" || (state.step === "answered" && state.result.delivered === 0)) {
-        this.missedCall.set(label);
+        const reachedNobody = state.step === "answered";
+        this.missedCalls.update((missed) => [...missed, { label, reachedNobody }]);
       }
     };
     show({ step: "sending" });
