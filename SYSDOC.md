@@ -37,6 +37,9 @@ pitch and how-it-works flow.
 - `config.example.json` — template for the private `config.json` an
   operator fills in; the real one is kept outside this repo, per `README.md`.
 
+- `src/frontend/src/app/account-menu/` — the round account button on the
+  patient, carer and role screens, and on `/faq` when signed in. Sign out and
+  the app version are in its menu, and nowhere else.
 - `src/frontend/src/app/landing/` — the public page at `/` for visitors. Someone
   signed in gets `home/` at the same address, which sends them on by role.
   Its pictures are in `src/frontend/public/screens/`, which the service worker

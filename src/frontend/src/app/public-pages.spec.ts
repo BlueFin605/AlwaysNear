@@ -70,6 +70,13 @@ describe("public pages", () => {
     expect(harness.routeNativeElement?.tagName).toBe("APP-LANDING");
   });
 
+  it("shows the landing page when the sign-in check fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(TestBed.inject(AuthService), "getValidIdToken").mockRejectedValue(new Error("bad reply"));
+    const page = await open("/");
+    expect(page.querySelector("app-landing")).not.toBeNull();
+  });
+
   it("shows a visitor every question, closed, with ways to the landing page and sign-in", async () => {
     sessionStorage.setItem(SIGNED_OUT_KEY, "1");
     const beginLogin = vi.spyOn(TestBed.inject(AuthService), "beginLogin");
