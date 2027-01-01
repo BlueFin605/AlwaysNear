@@ -131,11 +131,14 @@ describe("patient calls", () => {
     expect(alert()).toContain("Tea / Coffee");
   });
 
-  it("clears the earlier warning at the next press", () => {
+  it("keeps the earlier warning until the same button is pressed again", () => {
     press(0);
     const water = http.expectOne(CALL_URL);
     press(2);
     water.flush("nope", { status: 500, statusText: "Server Error" });
+    answer(1, 1);
+    press(1);
+    expect(alert()).toContain("Water");
     answer(1, 1);
     press(0);
     expect(alert()).toBe("");

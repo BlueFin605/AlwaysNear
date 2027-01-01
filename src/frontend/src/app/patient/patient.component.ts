@@ -350,7 +350,8 @@ export class PatientComponent implements OnDestroy {
   // can never stand in for a later failure; an earlier failure is still reported.
   private sendCall(request: CallRequest, label: string): void {
     const id = ++this.latestCall;
-    this.missedCalls.set([]);
+    // A warning stays until the same thing is asked for again.
+    this.missedCalls.update((missed) => missed.filter((m) => m.label !== label));
     const show = (state: CallState) => {
       if (id === this.latestCall) this.callState.set(state);
       else if (state.step === "failed" || (state.step === "answered" && state.result.delivered === 0)) {
