@@ -46,6 +46,18 @@ describe("signed-in screens", () => {
     expect(page.querySelector("input")).not.toBeNull();
   });
 
+  it.each([
+    ["patient", "/patient"],
+    ["carer", "/carer"],
+    ["carer-unlinked", "/carer"],
+    ["new", "/role"],
+  ])("gives the %s screen at %s one account button and no other sign-out", async (persona, url) => {
+    sessionStorage.setItem(PERSONA_KEY, persona);
+    const page = await open(url);
+    expect(page.querySelectorAll('button[aria-label="Account"]')).toHaveLength(1);
+    expect(page.textContent).not.toContain("Sign out");
+  });
+
   it("starts sign-in instead of showing a screen when signed out", async () => {
     sessionStorage.setItem(SIGNED_OUT_KEY, "1");
     const beginLogin = vi.spyOn(TestBed.inject(AuthService), "beginLogin");

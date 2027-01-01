@@ -2,30 +2,12 @@ import { Component, OnDestroy, inject } from "@angular/core";
 import { RouterOutlet } from "@angular/router";
 import { SwUpdate, VersionReadyEvent } from "@angular/service-worker";
 import { Subscription, filter, interval } from "rxjs";
-import { environment } from "../environments/environment";
 
 @Component({
   selector: "app-root",
   standalone: true,
   imports: [RouterOutlet],
-  template: `
-    <router-outlet />
-    <footer class="version">v{{ version }}</footer>
-  `,
-  styles: [
-    `
-      .version {
-        position: fixed;
-        bottom: max(0.4rem, env(safe-area-inset-bottom));
-        right: 0.6rem;
-        font-size: 0.7rem;
-        opacity: 0.45;
-        font-family: ui-monospace, SFMono-Regular, monospace;
-        pointer-events: none;
-        z-index: 10;
-      }
-    `,
-  ],
+  template: `<router-outlet />`,
 })
 export class AppComponent implements OnDestroy {
   private swUpdate = inject(SwUpdate);
@@ -33,8 +15,6 @@ export class AppComponent implements OnDestroy {
   private visibilityHandler = (): void => {
     if (document.visibilityState === "visible") this.checkForUpdate();
   };
-
-  version = environment.version;
 
   constructor() {
     if (!this.swUpdate.isEnabled) return;

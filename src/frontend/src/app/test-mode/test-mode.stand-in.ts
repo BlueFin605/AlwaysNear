@@ -54,7 +54,7 @@ export class StandInAuthService extends AuthService {
 
   override logout(): void {
     sessionStorage.setItem(SIGNED_OUT_KEY, "1");
-    window.location.reload();
+    window.location.assign("/");
   }
 }
 

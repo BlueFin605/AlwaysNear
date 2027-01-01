@@ -4,7 +4,7 @@ import { FormsModule } from "@angular/forms";
 import { SwPush } from "@angular/service-worker";
 import { ApiService, UserRecord } from "../api/api.service";
 import { PushService, PushStatus } from "../push/push.service";
-import { AuthService } from "../auth/auth.service";
+import { AccountMenuComponent } from "../account-menu/account-menu.component";
 
 interface RecentCall {
   kind: string;
@@ -16,12 +16,12 @@ interface RecentCall {
 @Component({
   selector: "app-carer",
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, AccountMenuComponent],
   template: `
     <div class="wrap">
       <header>
         <h1>AlwaysNear</h1>
-        <button class="link" (click)="logout()">Sign out</button>
+        <app-account-menu />
       </header>
 
       @if (me()?.linkedPatientId) {
@@ -247,7 +247,6 @@ interface RecentCall {
 export class CarerComponent {
   private api = inject(ApiService);
   private push = inject(PushService);
-  private auth = inject(AuthService);
   private router = inject(Router);
   private swPush = inject(SwPush);
 
@@ -325,10 +324,6 @@ export class CarerComponent {
     } finally {
       this.pushBusy.set(false);
     }
-  }
-
-  logout(): void {
-    this.auth.logout();
   }
 
   emojiFor(kind: string): string {
