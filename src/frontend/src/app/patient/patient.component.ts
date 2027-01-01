@@ -1,5 +1,6 @@
 import { Component, OnDestroy, computed, inject, signal } from "@angular/core";
-import { ApiService, CallRequest, CarerSummary } from "../api/api.service";
+import { timeout } from "rxjs";
+import { ApiService, CallRequest, CallResult, CarerSummary } from "../api/api.service";
 import { AccountMenuComponent } from "../account-menu/account-menu.component";
 
 interface ButtonDef {
@@ -22,6 +23,13 @@ const SEVERITY_RANK: Record<Severity, number> = { mild: 1, moderate: 2, urgent: 
 const NEEDLE_DEG: Record<Severity, number> = { mild: -60, moderate: 0, urgent: 60 };
 const HOLD_MODERATE_MS = 700;
 const HOLD_URGENT_MS = 1500;
+const CALL_TIMEOUT_MS = 20_000;
+
+type CallState =
+  | { step: "idle" }
+  | { step: "sending" }
+  | { step: "failed" }
+  | { step: "answered"; result: CallResult };
 
 @Component({
   selector: "app-patient",
@@ -77,8 +85,24 @@ const HOLD_URGENT_MS = 1500;
         }
       </section>
 
-      @if (lastResult()) {
-        <p class="status">Sent to {{ lastResult()!.delivered }} / {{ lastResult()!.attempted }} device(s)</p>
+      @switch (callState().step) {
+        @case ("sending") {
+          <p class="status" role="status">Sending…</p>
+        }
+        @case ("failed") {
+          <p class="status warning" role="alert">
+            Your call may not have been sent. Press again, or phone your carer.
+          </p>
+        }
+      }
+      @if (lastResult(); as result) {
+        @if (result.delivered > 0) {
+          <p class="status" role="status">Sent to {{ result.delivered }} / {{ result.attempted }} device(s)</p>
+        } @else {
+          <p class="status warning" role="alert">
+            Nobody was reached. Sent to 0 / {{ result.attempted }} device(s). Phone your carer.
+          </p>
+        }
       }
 
       <section class="carers">
@@ -195,11 +219,21 @@ const HOLD_URGENT_MS = 1500;
       .emoji {
         font-size: 2rem;
       }
+      /* Stays on screen: this sits below the buttons, off a phone's first screen. */
       .status {
-        margin-top: 1rem;
+        position: sticky;
+        bottom: 0.75rem;
+        margin: 1rem 0 0;
+        padding: 0.75rem;
+        border-radius: 8px;
+        background: #06275e;
         text-align: center;
         font-size: 0.95rem;
-        opacity: 0.85;
+      }
+      .warning {
+        background: #b3261e;
+        font-weight: 600;
+        font-size: 1.05rem;
       }
       .carers {
         margin-top: 2rem;
@@ -236,7 +270,11 @@ export class PatientComponent implements OnDestroy {
   carers = signal<CarerSummary[]>([]);
   invite = signal<{ code: string; expiresAt: number } | null>(null);
   inviteBusy = signal(false);
-  lastResult = signal<{ delivered: number; attempted: number } | null>(null);
+  callState = signal<CallState>({ step: "idle" });
+  lastResult = computed<CallResult | null>(() => {
+    const state = this.callState();
+    return state.step === "answered" ? state.result : null;
+  });
 
   severity = signal<Severity>("mild");
   holdOverride = signal<Severity | null>(null);
@@ -245,6 +283,7 @@ export class PatientComponent implements OnDestroy {
 
   private downAt = new Map<string, number>();
   private activeButton: string | null = null;
+  private latestCall = 0;
   private pollHandle: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
@@ -279,10 +318,7 @@ export class PatientComponent implements OnDestroy {
     this.holdOverride.set(null);
     this.activeButton = null;
 
-    this.api.call({ kind: b.kind, severity: sev }).subscribe({
-      next: (r) => this.lastResult.set(r),
-      error: (err) => console.error("call failed", err),
-    });
+    this.sendCall({ kind: b.kind, severity: sev });
   }
 
   onCancel(b: ButtonDef): void {
@@ -291,6 +327,26 @@ export class PatientComponent implements OnDestroy {
     this.clearPoll();
     this.holdOverride.set(null);
     this.activeButton = null;
+  }
+
+  // Every press is sent; only the latest one's outcome is shown, so an earlier
+  // success can never stand in for a later failure.
+  private sendCall(request: CallRequest): void {
+    const id = ++this.latestCall;
+    const show = (state: CallState) => {
+      if (id === this.latestCall) this.callState.set(state);
+    };
+    show({ step: "sending" });
+    this.api
+      .call(request)
+      .pipe(timeout(CALL_TIMEOUT_MS))
+      .subscribe({
+        next: (result) => show({ step: "answered", result }),
+        error: (err) => {
+          console.error("call failed", err);
+          show({ step: "failed" });
+        },
+      });
   }
 
   newInvite(): void {

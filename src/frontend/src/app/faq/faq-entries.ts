@@ -51,7 +51,7 @@ export const FAQ: readonly FaqEntry[] = [
     id: "delivered",
     question: "How do I know my call got through?",
     answer:
-      "After a call, the screen shows how many of your carers' devices it was sent to. It cannot show whether anyone has seen it, and carers cannot reply in the app. If it says 0, no carer has notifications working.",
+      "After a call, the screen shows how many of your carers' devices it was sent to. It cannot show whether anyone has seen it, and carers cannot reply in the app. If it says 0, no carer has notifications working. If the call may not have been sent, it says that instead.",
     onLanding: true,
   },
   {
