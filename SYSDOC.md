@@ -58,3 +58,8 @@ pitch and how-it-works flow.
 Local dev and setup commands are documented in `README.md` (repo overview
 and deploy pointer) and `cdk/README.md` (CDK stack setup). Deployment
 configuration is kept outside this repo.
+
+## Test mode and screenshots
+
+- Run test mode: `npm run start:test-mode` in `src/frontend`.
+- Retake the screenshots and preview picture: `npm install`, then `npm run screenshots`, in `src/e2e`.
