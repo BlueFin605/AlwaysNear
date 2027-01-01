@@ -33,6 +33,10 @@
           },
           "configurations": {
             "production": {
+              "index": {
+                "input": "src/index.production.html",
+                "output": "index.html"
+              },
               "budgets": [
                 { "type": "initial", "maximumWarning": "500kB", "maximumError": "1MB" },
                 { "type": "anyComponentStyle", "maximumWarning": "8kB", "maximumError": "16kB" }
@@ -51,13 +55,32 @@
               "extractLicenses": false,
               "sourceMap": true,
               "namedChunks": true
+            },
+            "test-mode": {
+              "fileReplacements": [
+                {
+                  "replace": "src/app/test-mode/test-mode.ts",
+                  "with": "src/app/test-mode/test-mode.stand-in.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
         },
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
-          "options": { "buildTarget": "alwaysnear:build:development" }
+          "options": { "buildTarget": "alwaysnear:build:development" },
+          "configurations": {
+            "test-mode": { "buildTarget": "alwaysnear:build:development,test-mode" }
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "alwaysnear:build:development",
+            "tsConfig": "tsconfig.spec.json",
+            "runner": "vitest"
+          }
         }
       }
     }

@@ -1,12 +1,17 @@
 import { Component, inject, signal } from "@angular/core";
 import { Router } from "@angular/router";
+import { AccountMenuComponent } from "../account-menu/account-menu.component";
 import { ApiService, Role } from "../api/api.service";
 
 @Component({
   selector: "app-role-select",
   standalone: true,
+  imports: [AccountMenuComponent],
   template: `
     <div class="wrap">
+      <div class="account">
+        <app-account-menu />
+      </div>
       <h1>Welcome to AlwaysNear</h1>
       <p>Choose your role. You can change this until you link with someone.</p>
       <div class="row">
@@ -22,6 +27,11 @@ import { ApiService, Role } from "../api/api.service";
         max-width: 480px;
         margin: 0 auto;
         text-align: center;
+      }
+      .account {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 1rem;
       }
       h1 {
         margin-top: 0;

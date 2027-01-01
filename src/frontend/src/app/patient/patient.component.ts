@@ -1,6 +1,6 @@
 import { Component, OnDestroy, computed, inject, signal } from "@angular/core";
 import { ApiService, CallRequest, CarerSummary } from "../api/api.service";
-import { AuthService } from "../auth/auth.service";
+import { AccountMenuComponent } from "../account-menu/account-menu.component";
 
 interface ButtonDef {
   kind: string;
@@ -26,11 +26,12 @@ const HOLD_URGENT_MS = 1500;
 @Component({
   selector: "app-patient",
   standalone: true,
+  imports: [AccountMenuComponent],
   template: `
     <div class="wrap">
       <header>
         <h1>AlwaysNear</h1>
-        <button class="link" (click)="logout()">Sign out</button>
+        <app-account-menu />
       </header>
 
       <section class="dial" aria-label="Urgency dial">
@@ -229,7 +230,6 @@ const HOLD_URGENT_MS = 1500;
 })
 export class PatientComponent implements OnDestroy {
   private api = inject(ApiService);
-  private auth = inject(AuthService);
 
   buttons = BUTTONS;
 
@@ -305,10 +305,6 @@ export class PatientComponent implements OnDestroy {
         this.inviteBusy.set(false);
       },
     });
-  }
-
-  logout(): void {
-    this.auth.logout();
   }
 
   private updateHold(): void {
