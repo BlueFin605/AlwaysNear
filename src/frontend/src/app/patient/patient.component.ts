@@ -236,7 +236,7 @@ type CallState =
       .emoji {
         font-size: 1.6rem;
       }
-      /* Stays on screen: this sits below the buttons, off a phone's first screen. */
+      /* A fixed height, so a message appearing moves nothing. A longer one scrolls. */
       .news {
         height: 9rem;
         flex-shrink: 0;
