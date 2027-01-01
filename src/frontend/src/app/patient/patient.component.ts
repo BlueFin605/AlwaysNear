@@ -38,75 +38,75 @@ type CallState =
   template: `
     <div class="wrap">
       <div class="call-screen">
-      <header>
-        <h1>AlwaysNear</h1>
-        <app-account-menu />
-      </header>
+        <header>
+          <h1>AlwaysNear</h1>
+          <app-account-menu />
+        </header>
 
-      <section class="dial" aria-label="Urgency dial">
-        <svg viewBox="0 0 240 140" class="dial-svg">
-          <path
-            d="M 30 120 A 90 90 0 0 1 75 42 L 90 68 A 60 60 0 0 0 60 120 Z"
-            class="seg seg-mild"
-            [class.active]="displayedSeverity() === 'mild'"
-            (click)="setSeverity('mild')"
-          />
-          <path
-            d="M 75 42 A 90 90 0 0 1 165 42 L 150 68 A 60 60 0 0 0 90 68 Z"
-            class="seg seg-moderate"
-            [class.active]="displayedSeverity() === 'moderate'"
-            (click)="setSeverity('moderate')"
-          />
-          <path
-            d="M 165 42 A 90 90 0 0 1 210 120 L 180 120 A 60 60 0 0 0 150 68 Z"
-            class="seg seg-urgent"
-            [class.active]="displayedSeverity() === 'urgent'"
-            (click)="setSeverity('urgent')"
-          />
-          <g class="needle" [style.transform]="'rotate(' + needleDeg() + 'deg)'">
-            <line x1="120" y1="120" x2="120" y2="40" class="needle-line" />
-          </g>
-          <circle cx="120" cy="120" r="8" class="pivot" />
-        </svg>
-        <p class="dial-label">{{ displayedSeverity() }}</p>
-      </section>
+        <section class="dial" aria-label="Urgency dial">
+          <svg viewBox="0 0 240 140" class="dial-svg">
+            <path
+              d="M 30 120 A 90 90 0 0 1 75 42 L 90 68 A 60 60 0 0 0 60 120 Z"
+              class="seg seg-mild"
+              [class.active]="displayedSeverity() === 'mild'"
+              (click)="setSeverity('mild')"
+            />
+            <path
+              d="M 75 42 A 90 90 0 0 1 165 42 L 150 68 A 60 60 0 0 0 90 68 Z"
+              class="seg seg-moderate"
+              [class.active]="displayedSeverity() === 'moderate'"
+              (click)="setSeverity('moderate')"
+            />
+            <path
+              d="M 165 42 A 90 90 0 0 1 210 120 L 180 120 A 60 60 0 0 0 150 68 Z"
+              class="seg seg-urgent"
+              [class.active]="displayedSeverity() === 'urgent'"
+              (click)="setSeverity('urgent')"
+            />
+            <g class="needle" [style.transform]="'rotate(' + needleDeg() + 'deg)'">
+              <line x1="120" y1="120" x2="120" y2="40" class="needle-line" />
+            </g>
+            <circle cx="120" cy="120" r="8" class="pivot" />
+          </svg>
+          <p class="dial-label">{{ displayedSeverity() }}</p>
+        </section>
 
-      <section class="buttons">
-        @for (b of buttons; track b.kind) {
-          <button
-            class="call"
-            (pointerdown)="onDown(b, $event)"
-            (pointerup)="onUp(b)"
-            (pointercancel)="onCancel(b)"
-            (pointerleave)="onCancel(b)"
-          >
-            <span class="emoji">{{ b.emoji }}</span>
-            <span class="label">{{ b.label }}</span>
-          </button>
-        }
-      </section>
-
-      <!-- A fixed space below the buttons, so a message never covers or moves one.
-           Both areas are always present, so screen readers announce what appears in them. -->
-      <div class="news">
-        <div role="status">
-          @if (callState().step === "sending") {
-            <p class="message">Sending…</p>
+        <section class="buttons">
+          @for (b of buttons; track b.kind) {
+            <button
+              class="call"
+              (pointerdown)="onDown(b, $event)"
+              (pointerup)="onUp(b)"
+              (pointercancel)="onCancel(b)"
+              (pointerleave)="onCancel(b)"
+            >
+              <span class="emoji">{{ b.emoji }}</span>
+              <span class="label">{{ b.label }}</span>
+            </button>
           }
-          @if (lastResult(); as result) {
-            @if (result.delivered > 0) {
-              <p class="message">Sent to {{ result.delivered }} / {{ result.attempted }} device(s)</p>
+        </section>
+
+        <!-- A fixed space below the buttons, so a message never covers or moves one.
+             Both areas are always present, so screen readers announce what appears in them. -->
+        <div class="news">
+          <div role="status">
+            @if (callState().step === "sending") {
+              <p class="message">Sending…</p>
             }
-          }
+            @if (lastResult(); as result) {
+              @if (result.delivered > 0) {
+                <p class="message">Sent to {{ result.delivered }} / {{ result.attempted }} device(s)</p>
+              }
+            }
+          </div>
+          <div role="alert">
+            @if (notReached().length) {
+              <p class="message warning">
+                Your call for {{ notReached().join(", ") }} may not have reached anyone. Press again, or phone your carer.
+              </p>
+            }
+          </div>
         </div>
-        <div role="alert">
-          @if (unsent().length) {
-            <p class="message warning">
-              Your call for {{ unsent().join(", ") }} may not have reached anyone. Press again, or phone your carer.
-            </p>
-          }
-        </div>
-      </div>
       </div>
 
       <section class="carers">
@@ -309,7 +309,7 @@ export class PatientComponent implements OnDestroy {
   private latestCall = 0;
   private latestFor = new Map<string, number>();
   /** Buttons whose last call did not get through. */
-  unsent = signal<string[]>([]);
+  notReached = signal<string[]>([]);
 
   private pollHandle: ReturnType<typeof setInterval> | null = null;
 
@@ -361,12 +361,12 @@ export class PatientComponent implements OnDestroy {
   private sendCall(request: CallRequest, label: string): void {
     const id = ++this.latestCall;
     this.latestFor.set(label, id);
-    this.unsent.update((labels) => labels.filter((l) => l !== label));
+    this.notReached.update((labels) => labels.filter((l) => l !== label));
 
     const show = (state: CallState) => {
       const missed = state.step === "failed" || (state.step === "answered" && state.result.delivered === 0);
       // An older call for the same button says nothing: the newer one will.
-      if (missed && this.latestFor.get(label) === id) this.unsent.update((labels) => [...labels, label]);
+      if (missed && this.latestFor.get(label) === id) this.notReached.update((labels) => [...labels, label]);
       if (id === this.latestCall) this.callState.set(state);
     };
     show({ step: "sending" });
