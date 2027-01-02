@@ -77,4 +77,43 @@ describe("whether this device gets calls", () => {
     expect(notifications.state()).toBe("off");
     expect([notifications.lastStatus(), notifications.lastError()]).toEqual(["error", "no service worker"]);
   });
+
+  describe("on returning to the app", () => {
+    const comeBack = async (): Promise<void> => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await new Promise((done) => setTimeout(done));
+    };
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("does not look before the state is known", async () => {
+      const { push } = setup("on");
+      await comeBack();
+      expect(push.currentState).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["on", "blocked"],
+      ["blocked", "on"],
+    ] as const)("notices permission changed in the phone's settings, %s to %s", async (before, after) => {
+      const { push, setup: notifications } = setup(before);
+      await notifications.refresh(false);
+      expect(notifications.state()).toBe(before);
+      push.currentState.mockResolvedValue(after);
+      await comeBack();
+      expect(notifications.state()).toBe(after);
+    });
+
+    it("does not ask for permission, nor look while hidden", async () => {
+      const { push, setup: notifications } = setup("off");
+      await notifications.refresh(false);
+      await comeBack();
+      expect(push.ensureSubscribed).not.toHaveBeenCalled();
+      expect(push.currentState).toHaveBeenCalledTimes(2);
+
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+      await comeBack();
+      expect(push.currentState).toHaveBeenCalledTimes(2);
+    });
+  });
 });
