@@ -2,6 +2,7 @@ import { Component, inject } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterOutlet } from "@angular/router";
 import { filter, map } from "rxjs";
+import { RecentCalls } from "./carer/recent-calls";
 import { AppUpdates } from "./core/updates/app-updates";
 import { UpdateBar } from "./core/updates/update-bar";
 
@@ -30,6 +31,7 @@ export class AppComponent {
 
   constructor() {
     inject(AppUpdates).start();
+    inject(RecentCalls); // Starts collecting, whichever page the app opens on.
   }
 }
 

@@ -31,6 +31,11 @@ export class PatientCalls {
   private latestCall = 0;
   private latestFor = new Map<string, number>();
 
+  /** Call on leaving the patient screen. Seen again later, an old success would look like a call just sent. */
+  forgetSuccess(): void {
+    if ((this.lastResult()?.delivered ?? 0) > 0) this.state.set({ step: "idle" });
+  }
+
   // Every press is sent. The screen follows the latest one, and a button that did
   // not get through stays named until it is pressed again.
   send(request: CallRequest, label: string): void {

@@ -285,6 +285,7 @@ export class PatientComponent implements OnDestroy {
   ngOnDestroy(): void {
     document.removeEventListener("visibilitychange", this.onReturn);
     this.clearPoll();
+    this.calls.forgetSuccess();
   }
 
   setSeverity(s: Severity): void {

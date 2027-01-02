@@ -43,6 +43,13 @@ describe("patient calls", () => {
     fixture.detectChanges();
   }
 
+  function reopen(): void {
+    fixture = TestBed.createComponent(PatientComponent);
+    page = fixture.nativeElement as HTMLElement;
+    http.expectOne(`${environment.apiBaseUrl}/me/carers`).flush([]);
+    fixture.detectChanges();
+  }
+
   const status = () => page.querySelector('[role="status"]')?.textContent?.trim() ?? "";
   const alert = () => page.querySelector('[role="alert"]')?.textContent?.trim() ?? "";
 
@@ -183,11 +190,25 @@ describe("patient calls", () => {
     const snack = http.expectOne(CALL_URL);
     fixture.destroy();
     snack.flush("nope", { status: 500, statusText: "Server Error" });
-    fixture = TestBed.createComponent(PatientComponent);
-    page = fixture.nativeElement as HTMLElement;
-    http.expectOne(`${environment.apiBaseUrl}/me/carers`).flush([]);
-    fixture.detectChanges();
+    reopen();
     expect(alert()).toContain("Water, Snack");
+  });
+
+  it("does not show an old success again, which would look like a call just sent", () => {
+    press();
+    answer(2, 2);
+    fixture.destroy();
+    reopen();
+    expect(status()).toBe("");
+  });
+
+  it("shows a call that was answered while the patient was on another page", () => {
+    press();
+    const call = http.expectOne(CALL_URL);
+    fixture.destroy();
+    call.flush({ delivered: 1, attempted: 1 });
+    reopen();
+    expect(status()).toBe("Sent to 1 / 1 device(s)");
   });
 
   it("shows the latest press, not a slower earlier one", () => {
