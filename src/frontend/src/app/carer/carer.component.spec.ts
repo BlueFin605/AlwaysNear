@@ -11,14 +11,15 @@ import { CarerComponent } from "./carer.component";
 const url = (path: string) => `${environment.apiBaseUrl}${path}`;
 const FAILURE = { status: 500, statusText: "Server Error" };
 
-describe("carer screen when the profile cannot be loaded", () => {
+describe("carer screen", () => {
   let fixture: ComponentFixture<CarerComponent>;
   let page: HTMLElement;
   let http: HttpTestingController;
+  let push: { lastFailure: string | null; currentState: () => Promise<string>; ensureSubscribed: () => Promise<string> };
 
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const push = { lastFailure: null, currentState: async () => "off", ensureSubscribed: async () => "denied" };
+    push = { lastFailure: null, currentState: async () => "off", ensureSubscribed: async () => "denied" };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -48,6 +49,25 @@ describe("carer screen when the profile cannot be loaded", () => {
     http.expectOne(url("/me")).flush({ userId: "c", role: "carer" });
     fixture.detectChanges();
     expect(page.querySelector("input")).not.toBeNull();
+  });
+
+  it("says why when notifications could not be set up", async () => {
+    push.ensureSubscribed = async () => "error";
+    push.lastFailure = "push service is down";
+    http.expectOne(url("/me")).flush({ userId: "c", role: "carer", linkedPatientId: "p" });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const warning = page.querySelector(".warning")?.textContent;
+    expect(warning).toContain("This phone will not get calls.");
+    expect(warning).toContain("Notifications could not be set up: push service is down");
+  });
+
+  it("warns when the server cannot send notifications", async () => {
+    push.currentState = async () => "not-configured";
+    http.expectOne(url("/me")).flush({ userId: "c", role: "carer", linkedPatientId: "p" });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector(".warning")?.textContent).toContain("aren't set up on the server yet");
   });
 
   it("stays linked when the profile cannot be reloaded after linking", () => {
