@@ -1,6 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import { SwUpdate } from "@angular/service-worker";
 import { Subject } from "rxjs";
+import { PatientCalls } from "../../patient/patient-calls";
 import { AppUpdates, RELOAD_PAGE } from "./app-updates";
 
 function setup(over: object = {}) {
@@ -13,7 +14,13 @@ function setup(over: object = {}) {
     ...over,
   };
   const reload = vi.fn();
-  TestBed.configureTestingModule({ providers: [{ provide: SwUpdate, useValue: sw }, { provide: RELOAD_PAGE, useValue: reload }] });
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: SwUpdate, useValue: sw },
+      { provide: RELOAD_PAGE, useValue: reload },
+      { provide: PatientCalls, useValue: { sending: () => false } },
+    ],
+  });
   const updates = TestBed.inject(AppUpdates);
   updates.start();
   return { sw, reload, updates };

@@ -2,6 +2,13 @@
   <a class="back" routerLink="/more">Back</a>
   <h1>Settings</h1>
 
+  <div role="alert">
+    @if (unknown()) {
+      <p>Your profile could not be loaded, so something may be missing here.</p>
+      <button type="button" class="action" (click)="load()">Try again</button>
+    }
+  </div>
+
   <section aria-labelledby="account">
     <h2 id="account">Account</h2>
     <dl>
@@ -70,7 +77,9 @@
       {{ checking() ? "Checking…" : "Check for updates" }}
     </button>
     <div role="status">
-      @if (updates.ready()) {
+      @if (updates.ready() && updates.held()) {
+        <p>A new version is ready. A call is being sent, so you can update once it is answered.</p>
+      } @else if (updates.ready()) {
         <p>A new version is ready. Updating loses anything you have not saved.</p>
         <button type="button" class="action" (click)="updates.update()">Update</button>
       } @else if (checkResult()) {

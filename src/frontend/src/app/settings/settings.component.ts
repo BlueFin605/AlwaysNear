@@ -32,6 +32,10 @@ export class SettingsComponent {
     return me ? me.role === "carer" : this.last.path === "/carer";
   });
 
+  private readonly failed = signal(false);
+  /** Nothing else says who this is, so a carer's section may be missing. */
+  readonly unknown = computed(() => this.failed() && !this.last.path);
+
   readonly checking = signal(false);
   readonly checkResult = signal<string | null>(null);
 
@@ -50,12 +54,20 @@ export class SettingsComponent {
   };
 
   constructor() {
+    this.load();
+  }
+
+  load(): void {
+    this.failed.set(false);
     this.api.getMe().subscribe({
       next: (me) => {
         this.me.set(me);
         if (me.role === "carer") void this.notifications.refresh(false);
       },
-      error: (err) => console.error("Failed to load profile", err),
+      error: (err) => {
+        console.error("Failed to load profile", err);
+        this.failed.set(true);
+      },
     });
   }
 

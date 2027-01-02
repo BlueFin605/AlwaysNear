@@ -31,8 +31,7 @@ export class NotificationSetup {
     try {
       found = await this.push.currentState();
     } catch (err) {
-      this.lastError.set(message(err));
-      this.state.set("off");
+      this.failed(err);
       return;
     }
     // Already on still registers again, in case the server has forgotten this device.
@@ -43,6 +42,12 @@ export class NotificationSetup {
   enable(): Promise<void> {
     this.inFlight ??= this.subscribe().finally(() => (this.inFlight = null));
     return this.inFlight;
+  }
+
+  private failed(err: unknown): void {
+    this.lastStatus.set("error");
+    this.lastError.set((err as Error)?.message ?? String(err));
+    this.state.set("off");
   }
 
   private async subscribe(): Promise<void> {
@@ -59,14 +64,9 @@ export class NotificationSetup {
       else if (status === "denied") this.state.set((await this.push.currentState()) === "off" ? "off" : "blocked");
       else this.state.set(status);
     } catch (err) {
-      this.lastError.set(message(err));
-      this.state.set("off");
+      this.failed(err);
     } finally {
       this.busy.set(false);
     }
   }
-}
-
-function message(err: unknown): string {
-  return (err as Error)?.message ?? String(err);
 }

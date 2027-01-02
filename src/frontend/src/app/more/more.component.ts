@@ -15,6 +15,12 @@ import { splitVersion } from "../core/version";
     <div class="wrap">
       <a class="back" [routerLink]="back()">Back</a>
       <h1>More</h1>
+      <div role="alert">
+        @if (unknown()) {
+          <p>Your profile could not be loaded, so something may be missing here.</p>
+          <button type="button" class="retry" (click)="load()">Try again</button>
+        }
+      </div>
       <nav>
         @if (isPatient()) {
           <a class="item" routerLink="/carers" data-testid="nav-carers">Carers</a>
@@ -54,6 +60,14 @@ import { splitVersion } from "../core/version";
         text-align: left;
         text-decoration: none;
       }
+      .retry {
+        min-height: 48px;
+        padding: 0 1.2rem;
+        border: 2px solid #fff;
+        border-radius: 12px;
+        background: transparent;
+        color: #fff;
+      }
       .who {
         margin-bottom: 0.25rem;
         overflow-wrap: anywhere;
@@ -74,6 +88,9 @@ export class MoreComponent {
   readonly email = emailFromToken(this.auth.idToken());
   readonly version = splitVersion(environment.version).commit;
   readonly me = signal<UserRecord | null>(null);
+  private readonly failed = signal(false);
+  /** Nothing else says who this is, so what is listed may be wrong. */
+  readonly unknown = computed(() => this.failed() && !this.last.path);
 
   readonly isPatient = computed(() => {
     const me = this.me();
@@ -88,9 +105,17 @@ export class MoreComponent {
   });
 
   constructor() {
+    this.load();
+  }
+
+  load(): void {
+    this.failed.set(false);
     this.api.getMe().subscribe({
       next: (me) => this.me.set(me),
-      error: (err) => console.error("Failed to load profile", err),
+      error: (err) => {
+        console.error("Failed to load profile", err);
+        this.failed.set(true);
+      },
     });
   }
 

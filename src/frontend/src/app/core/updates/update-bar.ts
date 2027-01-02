@@ -1,5 +1,4 @@
 import { Component, inject } from "@angular/core";
-import { PatientCalls } from "../../patient/patient-calls";
 import { AppUpdates } from "./app-updates";
 
 /**
@@ -11,7 +10,7 @@ import { AppUpdates } from "./app-updates";
   standalone: true,
   template: `
     <div role="status">
-      @if (updates.offered() && !calls.sending()) {
+      @if (updates.offered() && !updates.held()) {
         <div class="bar" data-testid="update-bar">
           <span>A new version is ready. Unsaved work is lost.</span>
           <span class="buttons">
@@ -61,5 +60,4 @@ import { AppUpdates } from "./app-updates";
 })
 export class UpdateBar {
   protected readonly updates = inject(AppUpdates);
-  protected readonly calls = inject(PatientCalls);
 }

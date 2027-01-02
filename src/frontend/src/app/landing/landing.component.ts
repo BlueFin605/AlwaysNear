@@ -79,7 +79,7 @@ export class LandingComponent {
         src: "/screens/carers.png",
         width: 860,
         height: 1120,
-        alt: "The patient's list of carers, with two made-up names and a link to invite another",
+        alt: "The patient's list of carers, with two made-up names and a button to invite another",
       },
     },
   ];

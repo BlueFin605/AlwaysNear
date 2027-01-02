@@ -66,5 +66,15 @@ describe("whether this device gets calls", () => {
     await notifications.enable();
     expect(notifications.state()).toBe("off");
     expect(notifications.lastError()).toBe("no storage");
+    expect(notifications.lastStatus()).toBe("error");
+  });
+
+  it("gives the reason, not an earlier status, when the device cannot be looked at", async () => {
+    const { push, setup: notifications } = setup("off", "needs-install");
+    await notifications.enable();
+    push.currentState.mockRejectedValue(new Error("no service worker"));
+    await notifications.refresh(false);
+    expect(notifications.state()).toBe("off");
+    expect([notifications.lastStatus(), notifications.lastError()]).toEqual(["error", "no service worker"]);
   });
 });

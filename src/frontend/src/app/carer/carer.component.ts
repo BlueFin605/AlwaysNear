@@ -18,7 +18,18 @@ import { RecentCalls } from "./recent-calls";
         <app-more-button />
       </header>
 
-      @if (me()?.linkedPatientId) {
+      <div role="alert">
+        @if (profileFailed()) {
+          <p>Your profile could not be loaded, so this screen can't tell whether this phone will get calls.</p>
+          <button type="button" class="retry" (click)="refreshMe()">Try again</button>
+        }
+      </div>
+
+      @if (!me()) {
+        @if (!profileFailed()) {
+          <p role="status">Loading&hellip;</p>
+        }
+      } @else if (me()?.linkedPatientId) {
         <p class="status">
           Linked.
           @if (notifications.state() === "on") {
@@ -83,6 +94,14 @@ import { RecentCalls } from "./recent-calls";
       }
       .status {
         opacity: 0.85;
+      }
+      .retry {
+        min-height: 48px;
+        padding: 0 1.2rem;
+        border: 2px solid #fff;
+        border-radius: 12px;
+        background: transparent;
+        color: #fff;
       }
       .warning {
         margin-bottom: 1.5rem;
@@ -175,6 +194,7 @@ export class CarerComponent {
   code = signal("");
   busy = signal(false);
   error = signal<string | null>(null);
+  profileFailed = signal(false);
 
   /** Why this phone will not get calls. null when it will, or while that is not known. */
   warning = computed<string | null>(() => {
@@ -206,7 +226,9 @@ export class CarerComponent {
     this.busy.set(true);
     this.error.set(null);
     this.api.acceptInvite(this.code().toUpperCase()).subscribe({
-      next: () => {
+      next: ({ linkedPatientId }) => {
+        // Known from the reply, so a profile that fails to reload does not ask for a code again.
+        this.me.update((me) => me && { ...me, linkedPatientId });
         this.busy.set(false);
         void this.notifications.enable();
         this.refreshMe();
@@ -231,11 +253,17 @@ export class CarerComponent {
     return new Date(at).toLocaleTimeString();
   }
 
-  private refreshMe(): void {
+  refreshMe(): void {
+    this.profileFailed.set(false);
     this.api.getMe().subscribe({
       next: (me) => {
         this.me.set(me);
         if (me.linkedPatientId) void this.notifications.refresh(true);
+      },
+      error: (err) => {
+        console.error("Failed to load profile", err);
+        // A profile already on screen is still good.
+        this.profileFailed.set(!this.me());
       },
     });
   }

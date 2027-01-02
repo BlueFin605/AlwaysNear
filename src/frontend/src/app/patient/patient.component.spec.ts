@@ -240,6 +240,21 @@ describe("patient with no carers", () => {
     expect(lastButton.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  function comeBack(): void {
+    document.dispatchEvent(new Event("visibilitychange"));
+    fixture.detectChanges();
+  }
+
+  it("looks again on returning to the app, and drops the line once a carer has linked", () => {
+    list().flush([]);
+    comeBack();
+    list().flush([{ userId: "a", displayName: "Robin" }]);
+    fixture.detectChanges();
+    expect(line()).toBeNull();
+    comeBack();
+    http.expectNone(`${environment.apiBaseUrl}/me/carers`);
+  });
+
   it("says nothing when there is a carer", () => {
     list().flush([{ userId: "a", displayName: "Robin" }]);
     fixture.detectChanges();

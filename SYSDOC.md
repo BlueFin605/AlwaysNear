@@ -50,7 +50,7 @@ pitch and how-it-works flow.
 - `src/frontend/src/app/core/updates/` — offers a new version and never reloads
   unasked. `app.component.ts` puts the message above the page; the patient
   screen (route data `ownUpdateBar`) puts it below the call buttons, and it is
-  held back while a call is being sent.
+  held back while a call is being sent (`AppUpdates.update()` is the only reload, and refuses then).
 - `patient/patient-calls.ts` and `carer/recent-calls.ts` keep call warnings and
   received calls while another page is shown.
 - `src/frontend/src/app/landing/` — the public page at `/` for visitors. Someone

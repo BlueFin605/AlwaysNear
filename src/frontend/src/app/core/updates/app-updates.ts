@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, InjectionToken, computed, inject, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { SwUpdate } from "@angular/service-worker";
+import { PatientCalls } from "../../patient/patient-calls";
 
 /** Reloads the page. A token so tests can replace it. */
 export const RELOAD_PAGE = new InjectionToken<() => void>("RELOAD_PAGE", { providedIn: "root", factory: () => () => location.reload() });
@@ -17,6 +18,8 @@ export class AppUpdates {
   private readonly reloadPage = inject(RELOAD_PAGE);
   private readonly destroyRef = inject(DestroyRef);
   private readonly postponed = signal(false);
+  /** A call is on its way. Reloading now would lose its answer. */
+  readonly held = inject(PatientCalls).sending;
   private started = false;
 
   readonly canCheck = this.sw?.isEnabled ?? false;
@@ -65,13 +68,16 @@ export class AppUpdates {
     return this.ready();
   }
 
+  /** The only way to reload. Does nothing while a call is on its way; the offer stays. */
   async update(): Promise<void> {
+    if (this.held()) return;
     try {
       await this.sw?.activateUpdate();
     } catch (err: unknown) {
       console.warn("The new version could not be switched to directly", err); // Reloading picks it up anyway.
     }
-    this.reloadPage();
+    // One may have been pressed while switching.
+    if (!this.held()) this.reloadPage();
   }
 
   /** Stays quiet until another version comes out. Settings still offers this one. */
