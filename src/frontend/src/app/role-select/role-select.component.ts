@@ -1,16 +1,17 @@
 import { Component, inject, signal } from "@angular/core";
 import { Router } from "@angular/router";
-import { AccountMenuComponent } from "../account-menu/account-menu.component";
 import { ApiService, Role } from "../api/api.service";
+import { LastPlace } from "../core/last-place";
+import { MoreButtonComponent } from "../more/more-button.component";
 
 @Component({
   selector: "app-role-select",
   standalone: true,
-  imports: [AccountMenuComponent],
+  imports: [MoreButtonComponent],
   template: `
     <div class="wrap">
-      <div class="account">
-        <app-account-menu />
+      <div class="top">
+        <app-more-button />
       </div>
       <h1>Welcome to AlwaysNear</h1>
       <p>Choose your role. You can change this until you link with someone.</p>
@@ -28,7 +29,7 @@ import { ApiService, Role } from "../api/api.service";
         margin: 0 auto;
         text-align: center;
       }
-      .account {
+      .top {
         display: flex;
         justify-content: flex-end;
         margin-bottom: 1rem;
@@ -60,6 +61,10 @@ export class RoleSelectComponent {
   private router = inject(Router);
 
   busy = signal(false);
+
+  constructor() {
+    inject(LastPlace).path = "/role";
+  }
 
   choose(role: Role): void {
     this.busy.set(true);

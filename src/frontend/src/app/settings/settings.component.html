@@ -1,0 +1,97 @@
+<div class="wrap">
+  <a class="back" routerLink="/more">Back</a>
+  <h1>Settings</h1>
+
+  <section aria-labelledby="account">
+    <h2 id="account">Account</h2>
+    <dl>
+      @if (me()?.displayName; as name) {
+        @if (name !== email) {
+          <dt>Name</dt>
+          <dd>{{ name }}</dd>
+        }
+      }
+      @if (email) {
+        <dt>Email</dt>
+        <dd>{{ email }}</dd>
+      }
+    </dl>
+  </section>
+
+  @if (isCarer()) {
+    <section aria-labelledby="device">
+      <h2 id="device">This device</h2>
+      <div role="status">
+        @switch (notifications.state()) {
+          @case ("on") {
+            <p>Notifications are on.</p>
+          }
+          @case ("off") {
+            <p class="hint">Notifications are off. This phone will not get calls.</p>
+            @if (notifications.lastStatus() === "error") {
+              <p class="hint">Couldn't enable notifications. {{ notifications.lastError() }}</p>
+            }
+          }
+          @case ("blocked") {
+            <p class="hint">
+              Notifications were blocked. Open iPhone <strong>Settings → Notifications → AlwaysNear</strong> (or your browser's
+              site settings) and allow notifications, then tap Enable again.
+            </p>
+          }
+          @case ("needs-install") {
+            <p class="hint">
+              On iPhone, notifications only work when the app is added to your home screen. In Safari, tap
+              <strong>Share → Add to Home Screen</strong>, then open AlwaysNear from the home screen and tap Enable.
+            </p>
+          }
+          @case ("unsupported") {
+            <p class="hint">This browser doesn't support push notifications.</p>
+          }
+          @case ("not-configured") {
+            <p class="hint">Push isn't configured on the server yet. Check VAPID keys.</p>
+          }
+        }
+      </div>
+      <button type="button" class="action enable" (click)="notifications.enable()" [disabled]="notifications.state() === 'on' || notifications.busy()">
+        {{ notifications.busy() ? "Enabling…" : "Enable notifications on this device" }}
+      </button>
+    </section>
+  }
+
+  <section aria-labelledby="about">
+    <h2 id="about">About</h2>
+    <p data-testid="app-version">
+      Version {{ version.commit }}
+      @if (version.built) {
+        <br />Built {{ version.built }}
+      }
+    </p>
+    <button type="button" class="action" data-testid="check-for-updates" (click)="check()" [disabled]="checking()">
+      {{ checking() ? "Checking…" : "Check for updates" }}
+    </button>
+    <div role="status">
+      @if (updates.ready()) {
+        <p>A new version is ready. Updating loses anything you have not saved.</p>
+        <button type="button" class="action" (click)="updates.update()">Update</button>
+      } @else if (checkResult()) {
+        <p>{{ checkResult() }}</p>
+      }
+    </div>
+
+    <details class="diagnostics">
+      <summary>Diagnostics</summary>
+      <dl>
+        <dt>Enable attempts</dt><dd>{{ notifications.attempts() }}</dd>
+        <dt>Last status</dt><dd>{{ notifications.lastStatus() ?? "(not run yet)" }}</dd>
+        <dt>Last error</dt><dd>{{ notifications.lastError() ?? "(none)" }}</dd>
+        <dt>Standalone (PWA)</dt><dd>{{ diag.standalone }}</dd>
+        <dt>iOS-like</dt><dd>{{ diag.iosLike }}</dd>
+        <dt>Service worker API</dt><dd>{{ diag.hasSwApi }}</dd>
+        <dt>PushManager API</dt><dd>{{ diag.hasPushApi }}</dd>
+        <dt>SwPush enabled</dt><dd>{{ diag.swPushEnabled }}</dd>
+        <dt>Notification perm</dt><dd>{{ diag.notifPermission }}</dd>
+        <dt>UA</dt><dd>{{ diag.userAgent }}</dd>
+      </dl>
+    </details>
+  </section>
+</div>

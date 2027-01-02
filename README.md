@@ -19,6 +19,12 @@ Inspired by airline seatback panels — small, focused, fun.
 3. The "patient" taps a request button → `POST /call` → backend sends a Web Push to every other registered device for the same user/household.
 4. The "carer" phone's service worker shows the notification (and a sound).
 
+## Finding your way round
+
+A patient's screen is the call buttons. A carer's screen lists recent calls, and says plainly when that phone will not get calls. Each has a **More** button at the top right, leading to Carers (patients), Settings, FAQ, Sign out, and who is signed in with the version. Settings holds the account, notifications on this device (carers) and the version with **Check for updates**.
+
+A new version is offered with **Update** and **Later**, and the app never reloads without being asked.
+
 ## Running the frontend locally
 
 From `src/frontend/`, after `npm ci`:
@@ -33,12 +39,15 @@ Test mode reads two session storage keys. Set them in the browser's developer to
 | --- | --- | --- |
 | `alwaysnear.testMode.signedOut` | any | Stays signed out until the key is removed. "Sign out" sets it. |
 | `alwaysnear.testMode.persona` | `new` (default), `patient`, `carer-unlinked`, `carer` | Who is signed in. Choosing a role or linking with an invite code updates it. |
+| `alwaysnear.testMode.notifications` | `off`, `blocked`, `needs-install`, `unsupported` | How notifications stand on a carer's device. On without it. |
 
 Any six-character invite code links a carer, except `EXPIRE`, which is refused. Real push notifications do not work in test mode. To make a call arrive on the carer's screen, run this in the browser's console:
 
 ```js
 dispatchEvent(new CustomEvent("alwaysnear.testMode.call", { detail: { kind: "water", severity: "mild", at: Date.now() } }));
 ```
+
+To make a new version arrive, run `dispatchEvent(new Event("alwaysnear.testMode.update"))`.
 
 ## Landing page pictures
 

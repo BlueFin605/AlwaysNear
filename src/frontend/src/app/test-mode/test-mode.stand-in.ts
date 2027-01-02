@@ -1,11 +1,11 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpRequest, HttpResponse } from "@angular/common/http";
 import { Injectable, Provider, isDevMode } from "@angular/core";
-import { SwPush } from "@angular/service-worker";
-import { NEVER, fromEvent, map, of, throwError } from "rxjs";
+import { SwPush, SwUpdate, VersionEvent } from "@angular/service-worker";
+import { NEVER, Subject, fromEvent, map, merge, of, throwError } from "rxjs";
 import { environment } from "../../environments/environment";
 import { CallResult, CarerSummary, InviteResponse, Role, UserRecord } from "../api/api.service";
 import { AuthService } from "../auth/auth.service";
-import { PushService, PushStatus } from "../push/push.service";
+import { NotificationState, PushService, PushStatus } from "../push/push.service";
 
 // Replaces test-mode.ts in the "test-mode" build configuration only.
 // scripts/check-production-build.mjs fails a production build that contains
@@ -14,6 +14,10 @@ export const SIGNED_OUT_KEY = "alwaysnear.testMode.signedOut";
 export const PERSONA_KEY = "alwaysnear.testMode.persona";
 /** Dispatch a CustomEvent with this name on window to make a call arrive. Its detail is the call. */
 export const CALL_EVENT = "alwaysnear.testMode.call";
+/** "off", "blocked", "needs-install" or "unsupported". Notifications are on without it. */
+export const NOTIFICATIONS_KEY = "alwaysnear.testMode.notifications";
+/** Dispatch this on window to make a new version arrive. */
+export const UPDATE_EVENT = "alwaysnear.testMode.update";
 
 export const LINKED_PATIENT_ID = "test-patient";
 export const EXPIRED_INVITE_CODE = "EXPIRE";
@@ -32,11 +36,14 @@ export function assertTestModeAllowed(production: boolean): void {
 
 assertTestModeAllowed(environment.production || !isDevMode());
 
+/** Shaped like an ID token, so the screens find an email in it. */
+const TOKEN = `test.${btoa(JSON.stringify({ email: "alex@example.com" }))}.mode`;
+
 @Injectable()
 export class StandInAuthService extends AuthService {
   override readonly isAuthenticated = (): boolean => sessionStorage.getItem(SIGNED_OUT_KEY) === null;
 
-  override readonly idToken = (): string | undefined => (this.isAuthenticated() ? "test-mode-token" : undefined);
+  override readonly idToken = (): string | undefined => (this.isAuthenticated() ? TOKEN : undefined);
 
   override async getValidIdToken(): Promise<string | null> {
     return this.idToken() ?? null;
@@ -151,16 +158,45 @@ const standInSwPush: Pick<SwPush, "isEnabled" | "messages" | "notificationClicks
   notificationClicks: NEVER,
 };
 
+function notificationState(): NotificationState {
+  return (sessionStorage.getItem(NOTIFICATIONS_KEY) as NotificationState | null) ?? "on";
+}
+
 @Injectable()
 export class StandInPushService extends PushService {
+  override async currentState(): Promise<NotificationState> {
+    return notificationState();
+  }
+
   override async ensureSubscribed(): Promise<PushStatus> {
-    return "ok";
+    const state = notificationState();
+    if (state === "on") return "ok";
+    if (state === "off" || state === "blocked") return "denied";
+    return state;
   }
 }
+
+const noNewVersion = new Subject<VersionEvent>();
+
+/** A new version arrives when UPDATE_EVENT is dispatched. Updating then only reloads. */
+const standInSwUpdate: Pick<SwUpdate, "isEnabled" | "versionUpdates" | "unrecoverable" | "checkForUpdate" | "activateUpdate"> = {
+  isEnabled: true,
+  versionUpdates: merge(
+    noNewVersion,
+    fromEvent(window, UPDATE_EVENT).pipe(map(() => ({ type: "VERSION_READY" }) as VersionEvent)),
+  ),
+  unrecoverable: NEVER,
+  checkForUpdate: async () => {
+    noNewVersion.next({ type: "NO_NEW_VERSION_DETECTED" } as VersionEvent);
+    return false;
+  },
+  activateUpdate: async () => true,
+};
 
 export const testModeProviders: Provider[] = [
   { provide: AuthService, useClass: StandInAuthService },
   { provide: SwPush, useValue: standInSwPush },
+  { provide: SwUpdate, useValue: standInSwUpdate },
   { provide: PushService, useClass: StandInPushService },
 ];
 export const testModeInterceptors: HttpInterceptorFn[] = [standInApiInterceptor];

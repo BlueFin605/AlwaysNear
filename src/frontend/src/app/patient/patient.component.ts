@@ -1,7 +1,10 @@
 import { Component, OnDestroy, computed, inject, signal } from "@angular/core";
-import { timeout } from "rxjs";
-import { ApiService, CallRequest, CallResult, CarerSummary } from "../api/api.service";
-import { AccountMenuComponent } from "../account-menu/account-menu.component";
+import { RouterLink } from "@angular/router";
+import { ApiService, CallRequest, CarerSummary } from "../api/api.service";
+import { LastPlace } from "../core/last-place";
+import { UpdateBar } from "../core/updates/update-bar";
+import { MoreButtonComponent } from "../more/more-button.component";
+import { PatientCalls } from "./patient-calls";
 
 interface ButtonDef {
   kind: string;
@@ -23,24 +26,16 @@ const SEVERITY_RANK: Record<Severity, number> = { mild: 1, moderate: 2, urgent: 
 const NEEDLE_DEG: Record<Severity, number> = { mild: -60, moderate: 0, urgent: 60 };
 const HOLD_MODERATE_MS = 700;
 const HOLD_URGENT_MS = 1500;
-const CALL_TIMEOUT_MS = 20_000;
-
-type CallState =
-  | { step: "idle" }
-  | { step: "sending" }
-  | { step: "failed" }
-  | { step: "answered"; result: CallResult };
-
 @Component({
   selector: "app-patient",
   standalone: true,
-  imports: [AccountMenuComponent],
+  imports: [RouterLink, MoreButtonComponent, UpdateBar],
   template: `
     <div class="wrap">
       <div class="call-screen">
         <header>
           <h1>AlwaysNear</h1>
-          <app-account-menu />
+          <app-more-button />
         </header>
 
         <section class="dial" aria-label="Urgency dial">
@@ -90,48 +85,33 @@ type CallState =
              Both areas are always present, so screen readers announce what appears in them. -->
         <div class="news">
           <div role="status">
-            @if (callState().step === "sending") {
+            @if (calls.state().step === "sending") {
               <p class="message">Sending…</p>
             }
-            @if (lastResult(); as result) {
+            @if (calls.lastResult(); as result) {
               @if (result.delivered > 0) {
                 <p class="message">Sent to {{ result.delivered }} / {{ result.attempted }} device(s)</p>
               }
             }
           </div>
           <div role="alert">
-            @if (notReached().length) {
+            @if (calls.notReached().length) {
               <p class="message warning">
-                Your call for {{ notReached().join(", ") }} may not have reached anyone. Press again, or phone your carer.
+                Your call for {{ calls.notReached().join(", ") }} may not have reached anyone. Press again, or phone your carer.
               </p>
             }
           </div>
+          <div role="status">
+            @if (noCarers()) {
+              <p class="message no-carers">
+                No carers linked, so your calls reach nobody yet. <a routerLink="/carers">Add a carer</a>
+              </p>
+            }
+          </div>
+          <!-- Last, so a call message is never pushed out of sight by it. -->
+          <app-update-bar />
         </div>
       </div>
-
-      <section class="carers">
-        <h2>Carers</h2>
-        @if (carers().length === 0) {
-          <p>
-            No carers linked yet.
-            <button class="link" (click)="newInvite()" [disabled]="inviteBusy()">Generate invite</button>
-          </p>
-        } @else {
-          <ul>
-            @for (c of carers(); track c.userId) {
-              <li>{{ c.displayName ?? c.userId }}</li>
-            }
-          </ul>
-          <button class="link" (click)="newInvite()" [disabled]="inviteBusy()">Invite another</button>
-        }
-
-        @if (invite(); as inv) {
-          <div class="invite">
-            <p>Share this code (valid 24h):</p>
-            <code>{{ inv.code }}</code>
-          </div>
-        }
-      </section>
     </div>
   `,
   styles: [
@@ -258,46 +238,28 @@ type CallState =
         font-weight: 600;
         font-size: 1rem;
       }
-      .carers {
-        margin-top: 2rem;
-        padding-top: 1.5rem;
-        border-top: 1px solid rgba(255, 255, 255, 0.2);
+      .no-carers {
+        border: 2px solid #ffd27a;
+        font-weight: 600;
       }
-      .carers h2 {
-        margin-top: 0;
-      }
-      .link {
-        background: none;
-        border: none;
-        color: #9cc1ff;
-        text-decoration: underline;
-        padding: 0;
-        font-size: inherit;
-      }
-      .invite code {
-        display: block;
-        margin-top: 0.5rem;
-        font-size: 2rem;
-        letter-spacing: 0.3rem;
-        font-family: ui-monospace, SFMono-Regular, monospace;
-        text-align: center;
+      .no-carers a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        padding: 0 0.5rem;
       }
     `,
   ],
 })
 export class PatientComponent implements OnDestroy {
   private api = inject(ApiService);
+  readonly calls = inject(PatientCalls);
 
   buttons = BUTTONS;
 
-  carers = signal<CarerSummary[]>([]);
-  invite = signal<{ code: string; expiresAt: number } | null>(null);
-  inviteBusy = signal(false);
-  callState = signal<CallState>({ step: "idle" });
-  lastResult = computed<CallResult | null>(() => {
-    const state = this.callState();
-    return state.step === "answered" ? state.result : null;
-  });
+  /** null until the list has loaded, so a failure never reads as "no carers". */
+  carers = signal<CarerSummary[] | null>(null);
+  noCarers = computed(() => this.carers()?.length === 0);
 
   severity = signal<Severity>("mild");
   holdOverride = signal<Severity | null>(null);
@@ -306,18 +268,22 @@ export class PatientComponent implements OnDestroy {
 
   private downAt = new Map<string, number>();
   private activeButton: string | null = null;
-  private latestCall = 0;
-  private latestFor = new Map<string, number>();
-  /** Buttons whose last call did not get through. */
-  notReached = signal<string[]>([]);
 
   private pollHandle: ReturnType<typeof setInterval> | null = null;
 
+  // A carer may link while this screen is open in the background.
+  private onReturn = (): void => {
+    if (document.visibilityState === "visible" && this.noCarers()) this.refreshCarers();
+  };
+
   constructor() {
+    inject(LastPlace).path = "/patient";
+    document.addEventListener("visibilitychange", this.onReturn);
     this.refreshCarers();
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener("visibilitychange", this.onReturn);
     this.clearPoll();
   }
 
@@ -345,7 +311,7 @@ export class PatientComponent implements OnDestroy {
     this.holdOverride.set(null);
     this.activeButton = null;
 
-    this.sendCall({ kind: b.kind, severity: sev }, b.label);
+    this.calls.send({ kind: b.kind, severity: sev }, b.label);
   }
 
   onCancel(b: ButtonDef): void {
@@ -354,46 +320,6 @@ export class PatientComponent implements OnDestroy {
     this.clearPoll();
     this.holdOverride.set(null);
     this.activeButton = null;
-  }
-
-  // Every press is sent. The screen follows the latest one, and a button that did
-  // not get through stays named until it is pressed again.
-  private sendCall(request: CallRequest, label: string): void {
-    const id = ++this.latestCall;
-    this.latestFor.set(label, id);
-    this.notReached.update((labels) => labels.filter((l) => l !== label));
-
-    const show = (state: CallState) => {
-      const missed = state.step === "failed" || (state.step === "answered" && state.result.delivered === 0);
-      // An older call for the same button says nothing: the newer one will.
-      if (missed && this.latestFor.get(label) === id) this.notReached.update((labels) => [...labels, label]);
-      if (id === this.latestCall) this.callState.set(state);
-    };
-    show({ step: "sending" });
-    this.api
-      .call(request)
-      .pipe(timeout(CALL_TIMEOUT_MS))
-      .subscribe({
-        next: (result) => show({ step: "answered", result }),
-        error: (err) => {
-          console.error("call failed", err);
-          show({ step: "failed" });
-        },
-      });
-  }
-
-  newInvite(): void {
-    this.inviteBusy.set(true);
-    this.api.createInvite().subscribe({
-      next: (r) => {
-        this.invite.set(r);
-        this.inviteBusy.set(false);
-      },
-      error: (err) => {
-        console.error("invite failed", err);
-        this.inviteBusy.set(false);
-      },
-    });
   }
 
   private updateHold(): void {

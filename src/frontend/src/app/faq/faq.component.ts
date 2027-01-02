@@ -1,8 +1,9 @@
 import { Component, inject, signal } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, RouterLink } from "@angular/router";
-import { AccountMenuComponent } from "../account-menu/account-menu.component";
 import { AuthService } from "../auth/auth.service";
+import { LastPlace } from "../core/last-place";
+import { MoreButtonComponent } from "../more/more-button.component";
 import { FAQ } from "./faq-entries";
 import { FaqListComponent } from "./faq-list.component";
 
@@ -10,13 +11,13 @@ import { FaqListComponent } from "./faq-list.component";
 @Component({
   selector: "app-faq",
   standalone: true,
-  imports: [RouterLink, AccountMenuComponent, FaqListComponent],
+  imports: [RouterLink, MoreButtonComponent, FaqListComponent],
   template: `
     <div class="wrap">
       <header>
         @if (signedIn) {
-          <a class="home" routerLink="/">Back to AlwaysNear</a>
-          <app-account-menu />
+          <a class="home" [routerLink]="back">Back to AlwaysNear</a>
+          <app-more-button />
         } @else {
           <a class="home" routerLink="/">About AlwaysNear</a>
           <button type="button" class="sign-in" (click)="signIn()">Sign in</button>
@@ -69,6 +70,7 @@ export class FaqComponent {
 
   /** Resolved by the route, so the header does not change after the page opens. */
   readonly signedIn = this.route.snapshot.data["signedIn"] === true;
+  readonly back = inject(LastPlace).path ?? "/";
   readonly entries = FAQ;
   readonly fragment = toSignal(this.route.fragment, { initialValue: null });
 

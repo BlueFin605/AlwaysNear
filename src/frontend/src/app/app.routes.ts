@@ -31,10 +31,27 @@ export const routes: Routes = [
     path: "patient",
     loadComponent: () => import("./patient/patient.component").then((m) => m.PatientComponent),
     canActivate: [authGuard],
+    // Places the update message itself, below the call buttons.
+    data: { ownUpdateBar: true },
   },
   {
     path: "carer",
     loadComponent: () => import("./carer/carer.component").then((m) => m.CarerComponent),
+    canActivate: [authGuard],
+  },
+  {
+    path: "carers",
+    loadComponent: () => import("./carers/carers.component").then((m) => m.CarersComponent),
+    canActivate: [authGuard],
+  },
+  {
+    path: "more",
+    loadComponent: () => import("./more/more.component").then((m) => m.MoreComponent),
+    canActivate: [authGuard],
+  },
+  {
+    path: "settings",
+    loadComponent: () => import("./settings/settings.component").then((m) => m.SettingsComponent),
     canActivate: [authGuard],
   },
   { path: "**", redirectTo: "" },

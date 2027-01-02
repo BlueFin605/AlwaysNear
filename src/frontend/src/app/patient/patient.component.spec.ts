@@ -176,6 +176,20 @@ describe("patient calls", () => {
     expect(alert()).toContain("Your call for Water, Tea / Coffee may not have reached anyone");
   });
 
+  it("keeps a warning and a pending call when the patient leaves the screen and comes back", () => {
+    press(0);
+    fail();
+    press(2);
+    const snack = http.expectOne(CALL_URL);
+    fixture.destroy();
+    snack.flush("nope", { status: 500, statusText: "Server Error" });
+    fixture = TestBed.createComponent(PatientComponent);
+    page = fixture.nativeElement as HTMLElement;
+    http.expectOne(`${environment.apiBaseUrl}/me/carers`).flush([]);
+    fixture.detectChanges();
+    expect(alert()).toContain("Water, Snack");
+  });
+
   it("shows the latest press, not a slower earlier one", () => {
     press();
     const first = http.expectOne(CALL_URL);
@@ -187,5 +201,55 @@ describe("patient calls", () => {
     fixture.detectChanges();
     expect(alert()).toContain("may not have reached anyone");
     expect(status()).toBe("");
+  });
+});
+
+describe("patient with no carers", () => {
+  let fixture: ComponentFixture<PatientComponent>;
+  let page: HTMLElement;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { idToken: () => undefined } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(PatientComponent);
+    page = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  const list = () => http.expectOne(`${environment.apiBaseUrl}/me/carers`);
+  const line = () => page.querySelector(".no-carers");
+
+  it("says calls reach nobody yet, below the buttons, with a way to add a carer", () => {
+    expect(line()).toBeNull();
+    list().flush([]);
+    fixture.detectChanges();
+    expect(line()?.textContent).toContain("calls reach nobody yet");
+    expect(line()?.querySelector("a")?.getAttribute("href")).toBe("/carers");
+    const lastButton = page.querySelectorAll("button.call")[4];
+    expect(lastButton.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("says nothing when there is a carer", () => {
+    list().flush([{ userId: "a", displayName: "Robin" }]);
+    fixture.detectChanges();
+    expect(line()).toBeNull();
+  });
+
+  it("does not claim there are none when the list fails to load", () => {
+    list().flush("nope", { status: 500, statusText: "Server Error" });
+    fixture.detectChanges();
+    expect(line()).toBeNull();
+    expect(page.textContent).not.toContain("reach nobody");
   });
 });
