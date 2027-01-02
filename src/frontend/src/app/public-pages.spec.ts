@@ -84,7 +84,7 @@ describe("public pages", () => {
     expect(Array.from(page.querySelectorAll("summary"), (s) => s.textContent)).toEqual(FAQ.map((entry) => entry.question));
     expect(openQuestions(page)).toEqual([]);
     expect(page.querySelector("a.home")?.getAttribute("href")).toBe("/");
-    expect(page.querySelector("app-account-menu")).toBeNull();
+    expect(page.querySelector('[data-testid="nav-more"]')).toBeNull();
     expect(beginLogin).not.toHaveBeenCalled();
 
     page.querySelector<HTMLButtonElement>("button.sign-in")!.click();
@@ -104,9 +104,9 @@ describe("public pages", () => {
     });
   });
 
-  it("gives someone signed in the account button on the FAQ instead of sign-in", async () => {
+  it("gives someone signed in the More button on the FAQ instead of sign-in", async () => {
     const page = await open("/faq");
-    expect(page.querySelector("app-account-menu")).not.toBeNull();
+    expect(page.querySelector('[data-testid="nav-more"]')).not.toBeNull();
     expect(page.querySelector("button.sign-in")).toBeNull();
   });
 

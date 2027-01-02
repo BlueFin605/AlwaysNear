@@ -1,79 +1,57 @@
-import { Component, inject, signal } from "@angular/core";
-import { Router } from "@angular/router";
+import { Component, computed, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { SwPush } from "@angular/service-worker";
+import { RouterLink } from "@angular/router";
 import { ApiService, UserRecord } from "../api/api.service";
-import { PushService, PushStatus } from "../push/push.service";
-import { AccountMenuComponent } from "../account-menu/account-menu.component";
-
-interface RecentCall {
-  kind: string;
-  severity?: "mild" | "moderate" | "urgent";
-  patientName?: string;
-  at: number;
-}
+import { LastPlace } from "../core/last-place";
+import { MoreButtonComponent } from "../more/more-button.component";
+import { NotificationSetup } from "../push/notification-setup";
+import { RecentCalls } from "./recent-calls";
 
 @Component({
   selector: "app-carer",
   standalone: true,
-  imports: [FormsModule, AccountMenuComponent],
+  imports: [FormsModule, RouterLink, MoreButtonComponent],
   template: `
     <div class="wrap">
       <header>
         <h1>AlwaysNear</h1>
-        <app-account-menu />
+        <app-more-button />
       </header>
 
-      @if (me()?.linkedPatientId) {
-        <p class="status">Linked. Push notifications: {{ pushReady() ? 'on' : 'off' }}</p>
-        <button class="enable" (click)="enablePush()" [disabled]="pushReady() || pushBusy()">
-          {{ pushBusy() ? 'Enabling…' : 'Enable notifications on this device' }}
-        </button>
-
-        @switch (pushStatus()) {
-          @case ('needs-install') {
-            <p class="hint">
-              On iPhone, notifications only work when the app is added to your home screen.
-              In Safari, tap <strong>Share → Add to Home Screen</strong>, then open AlwaysNear from the home screen and tap Enable again.
-            </p>
-          }
-          @case ('denied') {
-            <p class="hint">Notifications were blocked. Open iPhone <strong>Settings → Notifications → AlwaysNear</strong> and allow notifications, then tap Enable again.</p>
-          }
-          @case ('unsupported') {
-            <p class="hint">This browser doesn't support push notifications.</p>
-          }
-          @case ('not-configured') {
-            <p class="hint">Push isn't configured on the server yet. Check VAPID keys.</p>
-          }
-          @case ('error') {
-            <p class="hint">Couldn't enable notifications. Check the browser console.</p>
-          }
+      <div role="alert">
+        @if (profileFailed()) {
+          <p>Your profile could not be loaded, so this screen can't tell whether this phone will get calls.</p>
+          <button type="button" class="retry" (click)="refreshMe()">Try again</button>
         }
+      </div>
 
-        <details class="diagnostics">
-          <summary>Diagnostics</summary>
-          <dl>
-            <dt>Click count</dt><dd>{{ clickCount() }}</dd>
-            <dt>Last status</dt><dd>{{ pushStatus() ?? '(not run yet)' }}</dd>
-            <dt>Last error</dt><dd>{{ lastError() ?? '(none)' }}</dd>
-            <dt>Standalone (PWA)</dt><dd>{{ diag.standalone }}</dd>
-            <dt>iOS-like</dt><dd>{{ diag.iosLike }}</dd>
-            <dt>Service worker API</dt><dd>{{ diag.hasSwApi }}</dd>
-            <dt>PushManager API</dt><dd>{{ diag.hasPushApi }}</dd>
-            <dt>SwPush enabled</dt><dd>{{ diag.swPushEnabled }}</dd>
-            <dt>Notification perm</dt><dd>{{ diag.notifPermission }}</dd>
-            <dt>UA</dt><dd class="ua">{{ diag.userAgent }}</dd>
-          </dl>
-        </details>
+      @if (!me()) {
+        @if (!profileFailed()) {
+          <p role="status">Loading&hellip;</p>
+        }
+      } @else if (me()?.linkedPatientId) {
+        <p class="status">
+          Linked.
+          @if (notifications.state() === "on") {
+            Notifications are on for this device.
+          }
+        </p>
+        <div role="alert">
+          @if (warning(); as reason) {
+            <div class="warning">
+              <p><strong>This phone will not get calls.</strong> {{ reason }}</p>
+              <a routerLink="/settings">Open Settings</a>
+            </div>
+          }
+        </div>
 
         <section>
           <h2>Recent</h2>
-          @if (recent().length === 0) {
+          @if (recent.list().length === 0) {
             <p class="muted">No calls yet.</p>
           } @else {
             <ul class="recent">
-              @for (c of recent(); track c.at) {
+              @for (c of recent.list(); track c.at) {
                 <li>
                   <span class="emoji">{{ emojiFor(c.kind) }}</span>
                   <span class="kind">{{ c.kind }}</span>
@@ -117,57 +95,28 @@ interface RecentCall {
       .status {
         opacity: 0.85;
       }
-      .enable {
-        padding: 0.8rem 1.2rem;
+      .retry {
+        min-height: 48px;
+        padding: 0 1.2rem;
         border: 2px solid #fff;
+        border-radius: 12px;
         background: transparent;
         color: #fff;
-        border-radius: 10px;
-        margin-bottom: 1rem;
       }
-      .enable:disabled {
-        opacity: 0.6;
-      }
-      .hint {
-        background: rgba(255, 255, 255, 0.08);
-        border-left: 3px solid #9cc1ff;
-        padding: 0.75rem 1rem;
-        border-radius: 6px;
+      .warning {
         margin-bottom: 1.5rem;
-        font-size: 0.95rem;
+        padding: 0.25rem 1rem 0.5rem;
+        border: 2px solid #fff;
+        border-radius: 12px;
+        background: #b3261e;
         line-height: 1.4;
       }
-      .diagnostics {
-        background: rgba(0, 0, 0, 0.25);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-radius: 8px;
-        padding: 0.6rem 0.9rem;
-        margin-bottom: 1.5rem;
-        font-size: 0.85rem;
-      }
-      .diagnostics summary {
-        cursor: pointer;
+      .warning a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        color: #fff;
         font-weight: 600;
-        opacity: 0.9;
-      }
-      .diagnostics dl {
-        display: grid;
-        grid-template-columns: max-content 1fr;
-        gap: 0.2rem 0.8rem;
-        margin: 0.6rem 0 0;
-        font-family: ui-monospace, SFMono-Regular, monospace;
-        font-size: 0.78rem;
-      }
-      .diagnostics dt {
-        opacity: 0.7;
-      }
-      .diagnostics dd {
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
-      .diagnostics .ua {
-        font-size: 0.7rem;
-        opacity: 0.8;
       }
       .invite-row {
         display: flex;
@@ -233,97 +182,62 @@ interface RecentCall {
       .muted {
         opacity: 0.7;
       }
-      .link {
-        background: none;
-        border: none;
-        color: #9cc1ff;
-        text-decoration: underline;
-        padding: 0;
-        font-size: inherit;
-      }
     `,
   ],
 })
 export class CarerComponent {
   private api = inject(ApiService);
-  private push = inject(PushService);
-  private router = inject(Router);
-  private swPush = inject(SwPush);
+  readonly notifications = inject(NotificationSetup);
+  readonly recent = inject(RecentCalls);
 
   me = signal<UserRecord | null>(null);
   code = signal("");
   busy = signal(false);
   error = signal<string | null>(null);
-  pushReady = signal(false);
-  pushStatus = signal<PushStatus | null>(null);
-  pushBusy = signal(false);
-  clickCount = signal(0);
-  lastError = signal<string | null>(null);
-  recent = signal<RecentCall[]>([]);
+  profileFailed = signal(false);
 
-  diag = {
-    standalone:
-      (typeof window !== "undefined" && window.matchMedia?.("(display-mode: standalone)").matches) ||
-      (typeof navigator !== "undefined" && (navigator as Navigator & { standalone?: boolean }).standalone === true)
-        ? "yes"
-        : "no",
-    iosLike:
-      typeof navigator !== "undefined" &&
-      (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
-        (navigator.userAgent.includes("Mac") && "ontouchend" in document))
-        ? "yes"
-        : "no",
-    hasSwApi: typeof navigator !== "undefined" && "serviceWorker" in navigator ? "yes" : "no",
-    hasPushApi: typeof window !== "undefined" && "PushManager" in window ? "yes" : "no",
-    swPushEnabled: "checking…",
-    notifPermission:
-      typeof Notification !== "undefined" ? Notification.permission : "unsupported",
-    userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "",
-  };
+  /** Why this phone will not get calls. null when it will, or while that is not known. */
+  warning = computed<string | null>(() => {
+    switch (this.notifications.state()) {
+      case "off": {
+        if (this.notifications.lastStatus() !== "error") return "Notifications are off.";
+        const why = this.notifications.lastError();
+        return why ? `Notifications could not be set up: ${why}` : "Notifications could not be set up.";
+      }
+      case "blocked":
+        return "Notifications are blocked.";
+      case "needs-install":
+        return "On iPhone, AlwaysNear must be added to the Home Screen first.";
+      case "unsupported":
+        return "This browser can't show notifications.";
+      case "not-configured":
+        return "Notifications aren't set up on the server yet.";
+      default:
+        return null;
+    }
+  });
 
   constructor() {
-    this.diag.swPushEnabled = this.swPush.isEnabled ? "yes" : "no";
+    inject(LastPlace).path = "/carer";
     this.refreshMe();
-    this.swPush.messages.subscribe((msg) => {
-      const m = msg as { data?: RecentCall } & RecentCall;
-      const payload = m.data ?? m;
-      this.recent.update((r) => [payload, ...r].slice(0, 25));
-    });
-    this.swPush.notificationClicks.subscribe(({ notification }) => {
-      const data = (notification as { data?: RecentCall }).data;
-      if (data) this.recent.update((r) => [data, ...r].slice(0, 25));
-    });
   }
 
   accept(): void {
     this.busy.set(true);
     this.error.set(null);
     this.api.acceptInvite(this.code().toUpperCase()).subscribe({
-      next: () => {
+      next: ({ linkedPatientId }) => {
+        // Known from the reply, so a profile that fails to reload does not ask for a code again.
+        this.me.update((me) => me && { ...me, linkedPatientId });
         this.busy.set(false);
+        void this.notifications.enable();
         this.refreshMe();
-        this.enablePush();
       },
       error: (err) => {
         this.busy.set(false);
         this.error.set(err?.error?.error ?? "Failed to accept invite");
       },
     });
-  }
-
-  async enablePush(): Promise<void> {
-    this.clickCount.update((n) => n + 1);
-    this.lastError.set(null);
-    this.pushBusy.set(true);
-    try {
-      const status = await this.push.ensureSubscribed();
-      this.pushStatus.set(status);
-      this.pushReady.set(status === "ok");
-    } catch (err) {
-      this.lastError.set((err as Error)?.message ?? String(err));
-    } finally {
-      this.pushBusy.set(false);
-    }
   }
 
   emojiFor(kind: string): string {
@@ -339,11 +253,17 @@ export class CarerComponent {
     return new Date(at).toLocaleTimeString();
   }
 
-  private refreshMe(): void {
+  refreshMe(): void {
+    this.profileFailed.set(false);
     this.api.getMe().subscribe({
       next: (me) => {
         this.me.set(me);
-        if (me.linkedPatientId) this.enablePush();
+        if (me.linkedPatientId) void this.notifications.refresh(true);
+      },
+      error: (err) => {
+        console.error("Failed to load profile", err);
+        // A profile already on screen is still good.
+        this.profileFailed.set(!this.me());
       },
     });
   }

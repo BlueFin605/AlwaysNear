@@ -32,7 +32,7 @@ export const FAQ: readonly FaqEntry[] = [
     id: "link",
     question: "How do I link a carer?",
     answer:
-      "The patient taps Generate invite to get a six-character code. The carer signs in, chooses I'm a carer and enters it. Each code works once and lasts 24 hours.",
+      "The patient taps More, then Carers, then Generate invite to get a six-character code. The carer signs in, chooses I'm a carer and enters it. Each code works once and lasts 24 hours.",
     onLanding: true,
   },
   {
@@ -64,7 +64,7 @@ export const FAQ: readonly FaqEntry[] = [
     id: "history",
     question: "Is there a history of calls?",
     answer:
-      "No. Calls are not saved. A carer's screen lists the ones that arrive while it is open, and the list is gone when it is closed.",
+      "No. Calls are not saved. A carer's screen lists the ones that arrive while the app is open, and the list is gone when it is closed.",
   },
   {
     id: "privacy",

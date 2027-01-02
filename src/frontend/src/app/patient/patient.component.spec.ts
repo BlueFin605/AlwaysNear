@@ -43,6 +43,13 @@ describe("patient calls", () => {
     fixture.detectChanges();
   }
 
+  function reopen(): void {
+    fixture = TestBed.createComponent(PatientComponent);
+    page = fixture.nativeElement as HTMLElement;
+    http.expectOne(`${environment.apiBaseUrl}/me/carers`).flush([]);
+    fixture.detectChanges();
+  }
+
   const status = () => page.querySelector('[role="status"]')?.textContent?.trim() ?? "";
   const alert = () => page.querySelector('[role="alert"]')?.textContent?.trim() ?? "";
 
@@ -176,6 +183,34 @@ describe("patient calls", () => {
     expect(alert()).toContain("Your call for Water, Tea / Coffee may not have reached anyone");
   });
 
+  it("keeps a warning and a pending call when the patient leaves the screen and comes back", () => {
+    press(0);
+    fail();
+    press(2);
+    const snack = http.expectOne(CALL_URL);
+    fixture.destroy();
+    snack.flush("nope", { status: 500, statusText: "Server Error" });
+    reopen();
+    expect(alert()).toContain("Water, Snack");
+  });
+
+  it("does not show an old success again, which would look like a call just sent", () => {
+    press();
+    answer(2, 2);
+    fixture.destroy();
+    reopen();
+    expect(status()).toBe("");
+  });
+
+  it("shows a call that was answered while the patient was on another page", () => {
+    press();
+    const call = http.expectOne(CALL_URL);
+    fixture.destroy();
+    call.flush({ delivered: 1, attempted: 1 });
+    reopen();
+    expect(status()).toBe("Sent to 1 / 1 device(s)");
+  });
+
   it("shows the latest press, not a slower earlier one", () => {
     press();
     const first = http.expectOne(CALL_URL);
@@ -187,5 +222,78 @@ describe("patient calls", () => {
     fixture.detectChanges();
     expect(alert()).toContain("may not have reached anyone");
     expect(status()).toBe("");
+  });
+});
+
+describe("patient with no carers", () => {
+  let fixture: ComponentFixture<PatientComponent>;
+  let page: HTMLElement;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { idToken: () => undefined } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(PatientComponent);
+    page = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  const list = () => http.expectOne(`${environment.apiBaseUrl}/me/carers`);
+  const line = () => page.querySelector(".no-carers");
+
+  it("says calls reach nobody yet, below the buttons, with a way to add a carer", () => {
+    expect(line()).toBeNull();
+    list().flush([]);
+    fixture.detectChanges();
+    expect(line()?.textContent).toContain("calls reach nobody yet");
+    expect(line()?.querySelector("a")?.getAttribute("href")).toBe("/carers");
+    const lastButton = page.querySelectorAll("button.call")[4];
+    expect(lastButton.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  function comeBack(): void {
+    document.dispatchEvent(new Event("visibilitychange"));
+    fixture.detectChanges();
+  }
+
+  it("looks again on returning to the app, and drops the line once a carer has linked", () => {
+    list().flush([]);
+    comeBack();
+    list().flush([{ userId: "a", displayName: "Robin" }]);
+    fixture.detectChanges();
+    expect(line()).toBeNull();
+    comeBack();
+    http.expectNone(`${environment.apiBaseUrl}/me/carers`);
+  });
+
+  it("says nothing when there is a carer", () => {
+    list().flush([{ userId: "a", displayName: "Robin" }]);
+    fixture.detectChanges();
+    expect(line()).toBeNull();
+  });
+
+  it("looks again on returning to the app when the list could not be loaded", () => {
+    list().flush("nope", { status: 500, statusText: "Server Error" });
+    comeBack();
+    list().flush([]);
+    fixture.detectChanges();
+    expect(line()).not.toBeNull();
+  });
+
+  it("does not claim there are none when the list fails to load", () => {
+    list().flush("nope", { status: 500, statusText: "Server Error" });
+    fixture.detectChanges();
+    expect(line()).toBeNull();
+    expect(page.textContent).not.toContain("reach nobody");
   });
 });

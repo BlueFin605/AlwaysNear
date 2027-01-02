@@ -8,6 +8,9 @@ const DEVICE_ID_KEY = "alwaysnear.deviceId";
 
 export type PushStatus = "ok" | "needs-install" | "unsupported" | "denied" | "error" | "not-configured";
 
+/** What this device does with calls now, found without asking anything. */
+export type NotificationState = "on" | "off" | "blocked" | "needs-install" | "unsupported" | "not-configured";
+
 @Injectable({ providedIn: "root" })
 export class PushService {
   private swPush = inject(SwPush);
@@ -17,20 +20,21 @@ export class PushService {
     return this.swPush.isEnabled;
   }
 
+  /** Why the last attempt ended in "error". */
+  lastFailure: string | null = null;
+
+  async currentState(): Promise<NotificationState> {
+    const cannot = this.cannotSubscribe();
+    if (cannot) return cannot;
+    const permission = typeof Notification === "undefined" ? "default" : Notification.permission;
+    if (permission === "denied") return "blocked";
+    if (permission !== "granted") return "off";
+    return (await firstValueFrom(this.swPush.subscription)) ? "on" : "off";
+  }
+
   async ensureSubscribed(): Promise<PushStatus> {
-    if (environment.vapidPublicKey.startsWith("PLACEHOLDER")) {
-      console.warn("VAPID public key is a placeholder; push registration skipped.");
-      return "not-configured";
-    }
-    if (this.isIosSafari() && !this.isStandalone()) {
-      return "needs-install";
-    }
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-      return "unsupported";
-    }
-    if (!this.swPush.isEnabled) {
-      return "unsupported";
-    }
+    const cannot = this.cannotSubscribe();
+    if (cannot) return cannot;
     try {
       const sub = await this.swPush.requestSubscription({
         serverPublicKey: environment.vapidPublicKey,
@@ -53,10 +57,21 @@ export class PushService {
       return "ok";
     } catch (err) {
       console.error("Push subscription failed", err);
+      this.lastFailure = (err as Error)?.message ?? String(err);
       const name = (err as { name?: string })?.name;
       if (name === "NotAllowedError") return "denied";
       return "error";
     }
+  }
+
+  private cannotSubscribe(): "not-configured" | "needs-install" | "unsupported" | null {
+    if (environment.vapidPublicKey.startsWith("PLACEHOLDER")) {
+      console.warn("VAPID public key is a placeholder; push registration skipped.");
+      return "not-configured";
+    }
+    if (this.isIosSafari() && !this.isStandalone()) return "needs-install";
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !this.swPush.isEnabled) return "unsupported";
+    return null;
   }
 
   private isIosSafari(): boolean {

@@ -83,7 +83,7 @@ try {
 
   const patient = await phoneOf("patient", PHONE);
   await patient.goto("/patient");
-  await patient.getByText("Robin Example").waitFor();
+  await patient.getByRole("button", { name: "Water" }).waitFor();
   const hero = await take(patient, "patient");
 
   await patient.setViewportSize(FEATURE);
@@ -99,12 +99,13 @@ try {
   await toTop(patient.getByRole("button", { name: "Tea / Coffee" }));
   await take(patient, "sent");
 
-  await patient.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await patient.goto("/carers");
+  await patient.getByText("Robin Example").waitFor();
   await take(patient, "carers");
 
   const carer = await phoneOf("carer", FEATURE);
   await carer.goto("/carer");
-  await carer.getByText("Push notifications: on").waitFor();
+  await carer.getByText("Notifications are on").waitFor();
   await carer.evaluate((minute) => {
     const calls = [
       { kind: "snack", severity: "mild", at: Date.now() - 48 * minute },

@@ -38,9 +38,21 @@ pitch and how-it-works flow.
 - `config.example.json` — template for the private `config.json` an
   operator fills in; the real one is kept outside this repo, per `README.md`.
 
-- `src/frontend/src/app/account-menu/` — the round account button on the
-  patient, carer and role screens, and on `/faq` when signed in. Sign out and
-  the app version are in its menu, and nowhere else.
+- `src/frontend/src/app/more/` — the More button on the patient, carer and role
+  screens (and `/faq` when signed in), and the `/more` page: Carers (patients),
+  Settings, FAQ, Sign out, email and version. Sign out is only there.
+- `src/frontend/src/app/carers/` — `/carers`, the patient's list of carers and
+  the invite code. The patient screen only says when there are none.
+- `src/frontend/src/app/settings/` — `/settings`: account, notifications on this
+  device (carers), version, Check for updates and diagnostics.
+- `src/frontend/src/app/push/` — `notification-setup.ts` holds whether this
+  device gets calls, for the carer screen and Settings; null until known.
+- `src/frontend/src/app/core/updates/` — offers a new version and never reloads
+  unasked. `app.component.ts` puts the message above the page; the patient
+  screen (route data `ownUpdateBar`) puts it below the call buttons, and it is
+  held back while a call is being sent (`AppUpdates.update()` is the only reload, and refuses then).
+- `patient/patient-calls.ts` and `carer/recent-calls.ts` keep call warnings and
+  received calls while another page is shown.
 - `src/frontend/src/app/landing/` — the public page at `/` for visitors. Someone
   signed in gets `home/` at the same address, which sends them on by role.
   Its pictures are in `src/frontend/public/screens/`, which the service worker
