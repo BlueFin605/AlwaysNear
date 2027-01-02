@@ -271,9 +271,9 @@ export class PatientComponent implements OnDestroy {
 
   private pollHandle: ReturnType<typeof setInterval> | null = null;
 
-  // A carer may link while this screen is open in the background.
+  // A carer may link while this screen is open in the background, and the first try may have failed.
   private onReturn = (): void => {
-    if (document.visibilityState === "visible" && this.noCarers()) this.refreshCarers();
+    if (document.visibilityState === "visible" && !this.carers()?.length) this.refreshCarers();
   };
 
   constructor() {

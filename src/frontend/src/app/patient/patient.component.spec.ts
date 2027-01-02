@@ -282,6 +282,14 @@ describe("patient with no carers", () => {
     expect(line()).toBeNull();
   });
 
+  it("looks again on returning to the app when the list could not be loaded", () => {
+    list().flush("nope", { status: 500, statusText: "Server Error" });
+    comeBack();
+    list().flush([]);
+    fixture.detectChanges();
+    expect(line()).not.toBeNull();
+  });
+
   it("does not claim there are none when the list fails to load", () => {
     list().flush("nope", { status: 500, statusText: "Server Error" });
     fixture.detectChanges();
